@@ -25,6 +25,31 @@ function icon(name) {
   return holder.firstChild;
 }
 
+// Sample crosshair shapes for the preview box in the big card.
+const sights = [
+  ['Cross', '<path d="M32 14v12M32 38v12M14 32h12M38 32h12"/>'],
+  ['Dot and ring', '<circle cx="32" cy="32" r="14"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/>'],
+  ['Chevron', '<path d="m20 42 12-12 12 12M32 14v8"/>'],
+  ['Brackets', '<path d="M22 18h-6v28h6M42 18h6v28h-6M30 32h4"/>'],
+];
+const colours = ['#67d4ae', '#ffc846', '#ff7a90', '#8fb4ff'];
+
+function range() {
+  let at = 0;
+  const sight = el('span', { className: 'sight' });
+  const label = el('span', { className: 'sight-name' });
+  const box = el('button', { type: 'button', className: 'range' }, sight, label);
+  const show = () => {
+    const [name, shape] = sights[at];
+    sight.innerHTML = `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+    sight.style.color = colours[at];
+    label.textContent = `${name}. Tap to change`;
+  };
+  box.addEventListener('click', () => { at = (at + 1) % sights.length; show(); });
+  show();
+  return box;
+}
+
 function featured(f) {
   // A Windows installer is no use on a phone, so phones get the release page.
   const onWindows = /Windows/.test(navigator.userAgent);
@@ -36,6 +61,7 @@ function featured(f) {
     el('div', { className: 'top' },
       el('img', { src: f.icon, alt: '', width: 56, height: 56 }),
       el('h2', { textContent: f.title })),
+    range(),
     el('p', { textContent: f.text }),
     actions);
 }
@@ -90,6 +116,12 @@ function track(e) {
   if (e.pointerType === 'mouse') {
     aim.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
     aim.style.opacity = '.85';
+  }
+  const stage = e.target.closest?.('.range');
+  if (stage) {
+    const r = stage.getBoundingClientRect();
+    stage.style.setProperty('--sx', `${e.clientX - r.left - r.width / 2}px`);
+    stage.style.setProperty('--sy', `${e.clientY - r.top - r.height / 2}px`);
   }
   const card = e.target.closest?.('.card');
   if (!card) return;
