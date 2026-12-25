@@ -36,6 +36,73 @@
 
   const wrap = (v, max) => ((v % max) + max) % max;
 
+  // Real lines from my public projects, drifting at three depths.
+  const lines = [
+    'pub fn detect() -> Style {', 'fn bridge_name(app: &AppHandle) -> String {', 'pub fn due(&mut self, now: Instant) -> Vec<String> {',
+    'let payload = parse_json(&body)?;', 'def read_version() -> str:', 'def clear_uploads() -> None:',
+    'const req = indexedDB.open(DB_NAME, 1);', 'const medal = medalOf(info, state.time);', 'function updateStorage() {',
+    'let center = target_center(scene);', 'pub fn start(overlay: Overlay, handler: Handler) {', 'impl Default for Fire {',
+    'pub fn parse_code(code: &str) -> CodeInfo {', 'for i in 0..zip.len() {', 'async fn get_state() -> install::State {',
+    'let inst = install::discover();', 'let handle = app.handle().clone();',
+  ];
+  const keywords = /^(pub|fn|let|const|def|impl|for|async|function|in)$/;
+  let snippets = [];
+  const mouse = { x: -999, y: -999 };
+
+  // Each line is painted once into its own small picture, which is cheap to move.
+  function paint(text, size, colour) {
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    const font = `500 ${size}px ui-monospace, "Cascadia Code", Consolas, Menlo, monospace`;
+    g.font = font;
+    const w = Math.ceil(g.measureText(text).width) + 4, h = Math.ceil(size * 1.6), ratio = 1.5;
+    c.width = w * ratio;
+    c.height = h * ratio;
+    g.scale(ratio, ratio);
+    g.font = font;
+    g.textBaseline = 'middle';
+    let x = 2;
+    for (const part of text.split(/(\W+)/)) {
+      g.fillStyle = colour || (keywords.test(part) ? '#ff9d66' : /^\W+$/.test(part) ? '#ff8fc4' : '#cdd8ff');
+      g.fillText(part, x, h / 2);
+      x += g.measureText(part).width;
+    }
+    return { c, w, h };
+  }
+
+  function makeCode() {
+    const count = Math.max(12, Math.min(30, Math.round((width * height) / 42000)));
+    snippets = Array.from({ length: count }, (_, i) => {
+      const depth = i % 5 === 0 ? 1 : i % 2 ? .55 : .3;
+      const size = 9 + depth * 7;
+      const text = lines[(i * 7) % lines.length];
+      return {
+        depth,
+        x: Math.random() * (width + 200),
+        y: ((i + Math.random() * .6) / count) * (height + 60),
+        plain: paint(text, size),
+        lit: paint(text, size, '#ffffff'),
+      };
+    });
+  }
+
+  function drawCode(seconds) {
+    for (const s of snippets) {
+      const { w, h } = s.plain;
+      const x = wrap(s.x - seconds * s.depth * 14 + look.x * s.depth * 90, width + w) - w;
+      const y = wrap(s.y - scrollY * s.depth * .35 + look.y * s.depth * 90, height + 60) - 30;
+      ctx.globalAlpha = (.12 + s.depth * .24) * (width < 600 ? .6 : 1); // quieter behind text on phones
+      ctx.drawImage(s.plain.c, x, y, w, h);
+      // Lines near the mouse or finger light up.
+      const near = 1 - Math.hypot(mouse.x - Math.max(x, Math.min(mouse.x, x + w)), mouse.y - (y + h / 2)) / 170;
+      if (near > 0) {
+        ctx.globalAlpha = near * .8;
+        ctx.drawImage(s.lit.c, x, y, w, h);
+      }
+    }
+  }
+
+
   function draw(seconds) {
     look.x += (target.x - look.x) * .06;
     look.y += (target.y - look.y) * .06;
@@ -57,6 +124,8 @@
       ctx.fillStyle = fade;
       ctx.fillRect(0, 0, width, height);
     });
+
+    drawCode(seconds);
 
     for (const s of stars) {
       const x = wrap(s.x + seconds * s.depth * 4 + look.x * s.depth * 60, width);
@@ -114,12 +183,14 @@
     canvas.width = width * ratio;
     canvas.height = height * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (changed) makeStars();
+    if (changed) { makeStars(); makeCode(); }
     draw(still.matches ? 0 : last / 1000);
   }
 
   const move = (e) => {
     if (still.matches) return;
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
     target.x = .5 - e.clientX / innerWidth;
     target.y = .5 - e.clientY / innerHeight;
   };

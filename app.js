@@ -1,5 +1,6 @@
 // Builds the page from links.json. To add a link, edit that file, not this one.
 const icons = {
+  aim: '<circle cx="12" cy="12" r="7"/><path d="M12 2v7M12 15v7M2 12h7M15 12h7"/>',
   gamepad: '<path d="M7 7h10a5 5 0 0 1 5 5v2a3 3 0 0 1-5.4 1.8L15.5 14h-7l-1.1 1.8A3 3 0 0 1 2 14v-2a5 5 0 0 1 5-5zM7 9.5v3M5.500 11h3M16 10h.01M18 12h.01"/>',
   share: '<path d="M4 9a12 12 0 0 1 16 0M7 13a8 8 0 0 1 10 0M10 16.5a3.500 3.500 0 0 1 4 0M12 20h.01"/>',
   transfer: '<path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/>',
@@ -25,44 +26,21 @@ function icon(name) {
   return holder.firstChild;
 }
 
-// Sample crosshair shapes for the preview box in the big card.
-const sights = [
-  ['Cross', '<path d="M32 14v12M32 38v12M14 32h12M38 32h12"/>'],
-  ['Dot and ring', '<circle cx="32" cy="32" r="14"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/>'],
-  ['Chevron', '<path d="m20 42 12-12 12 12M32 14v8"/>'],
-  ['Brackets', '<path d="M22 18h-6v28h6M42 18h6v28h-6M30 32h4"/>'],
-];
-const colours = ['#ff9d66', '#ff6fae', '#b48cff', '#7fb0ff'];
-
-function range() {
-  let at = 0;
-  const sight = el('span', { className: 'sight' });
-  const label = el('span', { className: 'sight-name' });
-  const box = el('button', { type: 'button', className: 'range' }, sight, label);
-  const show = () => {
-    const [name, shape] = sights[at];
-    sight.innerHTML = `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
-    sight.style.color = colours[at];
-    label.textContent = `${name}. Tap to change`;
-  };
-  box.addEventListener('click', () => { at = (at + 1) % sights.length; show(); });
-  show();
-  return box;
-}
-
-function featured(f) {
-  // A Windows installer is no use on a phone, so phones get the release page.
-  const onWindows = /Windows/.test(navigator.userAgent);
+// The big card: the listed project with the most commits lately (see main.json).
+function featured(link, main) {
+  // A Windows installer is no use on a phone, so phones get the project page.
+  const download = /Windows/.test(navigator.userAgent) && main.download;
   const actions = el('div', { className: 'actions' },
-    el('a', { className: 'button primary', href: onWindows ? f.windows : f.all,
-      textContent: onWindows ? 'Download for Windows' : 'See downloads' }));
-  if (onWindows) actions.append(el('a', { className: 'button', href: f.all, textContent: 'Other systems' }));
+    el('a', { className: 'button primary', href: download || link.url,
+      textContent: download ? 'Download for Windows' : 'Open project' }));
+  if (download) actions.append(el('a', { className: 'button', href: link.url, textContent: 'Project page' }));
+  else if (main.website) actions.append(el('a', { className: 'button', href: main.website, textContent: 'Website' }));
+  const count = main.commits >= 100 ? `${Math.floor(main.commits / 100) * 100}+` : main.commits;
   return el('section', { className: 'card featured' },
-    el('div', { className: 'top' },
-      el('img', { src: f.icon, alt: '', width: 56, height: 56 }),
-      el('h2', { textContent: f.title })),
-    range(),
-    el('p', { textContent: f.text }),
+    el('p', { className: 'now', textContent: 'What I am working on now' }),
+    el('div', { className: 'top' }, icon(link.icon), el('h2', { textContent: link.title })),
+    el('p', { textContent: link.text }),
+    el('p', { className: 'count', textContent: `${count} changes in the last 30 days` }),
     actions);
 }
 
@@ -79,13 +57,19 @@ function group(g) {
 
 const content = document.getElementById('content');
 
-fetch('links.json', { cache: 'no-cache' })
-  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(({ profile, featured: f, groups }) => {
+const load = (file) => fetch(file, { cache: 'no-cache' })
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+// Without main.json the page still works, just without the big card.
+Promise.all([load('links.json'), load('main.json').catch(() => null)])
+  .then(([{ profile, groups }, main]) => {
     for (const key of ['name', 'handle', 'bio']) document.getElementById(key).textContent = profile[key];
     const avatar = document.getElementById('avatar');
     if (avatar.getAttribute('src') !== profile.avatar) avatar.src = profile.avatar;
-    content.append(featured(f), ...groups.map(group).filter(Boolean));
+    const top = main && groups.flatMap((g) => g.links).find((l) => l.url === main.url);
+    if (top) content.append(featured(top, main));
+    const rest = groups.map((g) => ({ ...g, links: g.links.filter((l) => l !== top) }));
+    content.append(...rest.map(group).filter(Boolean));
   })
   .catch(() => {
     content.append(el('p', { className: 'note' }, 'The links did not load. They are all on ',
@@ -116,12 +100,6 @@ function track(e) {
   if (e.pointerType === 'mouse') {
     aim.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
     aim.style.opacity = '.85';
-  }
-  const stage = e.target.closest?.('.range');
-  if (stage) {
-    const r = stage.getBoundingClientRect();
-    stage.style.setProperty('--sx', `${e.clientX - r.left - r.width / 2}px`);
-    stage.style.setProperty('--sy', `${e.clientY - r.top - r.height / 2}px`);
   }
   const card = e.target.closest?.('.card');
   if (!card) return;

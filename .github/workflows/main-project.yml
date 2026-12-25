@@ -1,0 +1,24 @@
+name: Find main project
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/update_main.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: |
+          git diff --quiet main.json && exit 0
+          git config user.name B1progame
+          git config user.email 195572463+B1progame@users.noreply.github.com
+          git commit -m "Update main project" main.json
+          git push

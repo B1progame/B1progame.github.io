@@ -2,40 +2,89 @@
   "profile": {
     "name": "Benji",
     "handle": "B1progame",
-    "bio": "I build small apps, tools and game mods.",
+    "bio": "I make apps, tools and game mods. Mostly for gamers, all made by me.",
     "avatar": "assets/avatar.jpg"
-  },
-  "featured": {
-    "title": "CCrosshair 2.2",
-    "text": "Free crosshair overlay for games, with animated crosshairs, zoom and game profiles.",
-    "icon": "assets/ccrosshair.png",
-    "windows": "https://github.com/B1progame/ccrosshair/releases/download/v2.2.0/CrosshairOverlay-Setup-2.2.0.exe",
-    "all": "https://github.com/B1progame/ccrosshair/releases/latest"
   },
   "groups": [
     {
       "title": "Apps and tools",
       "links": [
-        { "title": "Obsydyn", "text": "Controller-first game launcher. Beta.", "icon": "gamepad", "url": "https://github.com/B1progame/Obsydyn" },
-        { "title": "Drop-Air", "text": "Share files and text over your Wi-Fi.", "icon": "share", "url": "https://github.com/B1progame/drop-air" },
-        { "title": "Crocport", "text": "Send files from one computer to another.", "icon": "transfer", "url": "https://github.com/B1progame/crocport" },
-        { "title": "LOCALDECK", "text": "Private offline library for games, tools and learning.", "icon": "library", "url": "https://github.com/B1progame/LOCALDECK" }
+        {
+          "title": "CCrosshair",
+          "text": "Free crosshair overlay for games.",
+          "icon": "aim",
+          "url": "https://github.com/B1progame/ccrosshair"
+        },
+        {
+          "title": "Obsydyn",
+          "text": "Controller-first game launcher. Beta.",
+          "icon": "gamepad",
+          "url": "https://github.com/B1progame/Obsydyn"
+        },
+        {
+          "title": "Drop-Air",
+          "text": "Share files and text over your Wi-Fi.",
+          "icon": "share",
+          "url": "https://github.com/B1progame/drop-air"
+        },
+        {
+          "title": "Crocport",
+          "text": "Send files from one computer to another.",
+          "icon": "transfer",
+          "url": "https://github.com/B1progame/crocport"
+        },
+        {
+          "title": "LOCALDECK",
+          "text": "Private offline library for games, tools and learning.",
+          "icon": "library",
+          "url": "https://github.com/B1progame/LOCALDECK"
+        }
       ]
     },
     {
       "title": "Games and mods",
       "links": [
-        { "title": "VTOL Launcher", "text": "Unofficial launcher for VTOL VR Mod Loader.", "icon": "jet", "url": "https://github.com/B1progame/vtol-launcher" },
-        { "title": "MusicXCST", "text": "Minecraft mod for custom music CDs.", "icon": "disc", "url": "https://github.com/B1progame/musicXCST" }
+        {
+          "title": "VTOL Launcher",
+          "text": "Unofficial launcher for VTOL VR Mod Loader.",
+          "icon": "jet",
+          "url": "https://github.com/B1progame/vtol-launcher"
+        },
+        {
+          "title": "MusicXCST",
+          "text": "Minecraft mod for custom music CDs.",
+          "icon": "disc",
+          "url": "https://github.com/B1progame/musicXCST"
+        }
       ]
     },
     {
       "title": "Social",
       "links": [
-        { "title": "GitHub", "text": "All my public projects.", "icon": "code", "url": "https://github.com/B1progame" },
-        { "title": "Instagram", "text": "", "icon": "camera", "url": "" },
-        { "title": "TikTok", "text": "", "icon": "note", "url": "" },
-        { "title": "YouTube", "text": "", "icon": "play", "url": "" }
+        {
+          "title": "GitHub",
+          "text": "All my public projects.",
+          "icon": "code",
+          "url": "https://github.com/B1progame"
+        },
+        {
+          "title": "Instagram",
+          "text": "",
+          "icon": "camera",
+          "url": ""
+        },
+        {
+          "title": "TikTok",
+          "text": "",
+          "icon": "note",
+          "url": ""
+        },
+        {
+          "title": "YouTube",
+          "text": "",
+          "icon": "play",
+          "url": ""
+        }
       ]
     }
   ]
