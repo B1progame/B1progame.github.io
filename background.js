@@ -86,17 +86,23 @@
     });
   }
 
+  // Code stays out from behind text and cards, so everything stays easy to read.
+  const covered = (x, y, w, h, boxes) => boxes.some((b) => x < b.right && x + w > b.left && y < b.bottom && y + h > b.top);
+
   function drawCode(seconds) {
+    const boxes = [...document.querySelectorAll('header > *, #content h2, #content .card')].map((n) => n.getBoundingClientRect());
     for (const s of snippets) {
       const { w, h } = s.plain;
       const x = wrap(s.x - seconds * s.depth * 14 + look.x * s.depth * 90, width + w) - w;
       const y = wrap(s.y - scrollY * s.depth * .35 + look.y * s.depth * 90, height + 60) - 30;
-      ctx.globalAlpha = (.12 + s.depth * .24) * (width < 600 ? .6 : 1); // quieter behind text on phones
+      // Fade in and out softly instead of popping.
+      s.clear = (s.clear ?? 1) + ((covered(x, y, w, h, boxes) ? 0 : 1) - (s.clear ?? 1)) * (still.matches ? 1 : .2);
+      ctx.globalAlpha = s.clear * (.12 + s.depth * .24) * (width < 600 ? .6 : 1); // quieter behind text on phones
       ctx.drawImage(s.plain.c, x, y, w, h);
       // Lines near the mouse or finger light up.
       const near = 1 - Math.hypot(mouse.x - Math.max(x, Math.min(mouse.x, x + w)), mouse.y - (y + h / 2)) / 170;
       if (near > 0) {
-        ctx.globalAlpha = near * .8;
+        ctx.globalAlpha = near * .8 * s.clear;
         ctx.drawImage(s.lit.c, x, y, w, h);
       }
     }
