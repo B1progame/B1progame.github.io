@@ -73,7 +73,7 @@
   }
 
   const sizes = new ResizeObserver((entries) => entries.forEach((e) => fit(e.target)));
-  const watch = () => document.querySelectorAll('.card, header .button').forEach((n) => sizes.observe(n));
+  const watch = () => document.querySelectorAll('.card').forEach((n) => sizes.observe(n));
   // app.js adds the cards after links.json has loaded.
   new MutationObserver(watch).observe(document.getElementById('content'), { childList: true });
   watch();

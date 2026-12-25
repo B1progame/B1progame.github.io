@@ -71,7 +71,7 @@
   }
 
   function makeCode() {
-    const count = Math.max(12, Math.min(30, Math.round((width * height) / 42000)));
+    const count = Math.max(34, Math.min(80, Math.round((width * height) / 15000)));
     snippets = Array.from({ length: count }, (_, i) => {
       const depth = i % 5 === 0 ? 1 : i % 2 ? .55 : .3;
       const size = 9 + depth * 7;
@@ -81,33 +81,53 @@
         x: Math.random() * (width + 200),
         y: ((i + Math.random() * .6) / count) * (height + 60),
         plain: paint(text, size),
-        lit: paint(text, size, '#ffffff'),
       };
     });
   }
 
-  // Code stays out from behind text and cards, so everything stays easy to read.
-  const covered = (x, y, w, h, boxes) => boxes.some((b) => x < b.right && x + w > b.left && y < b.bottom && y + h > b.top);
+  // The code is invisible. A circle around the mouse or finger uncovers it.
+  const LIGHT = 190;
+  const layer = document.createElement('canvas');
+  const pen = layer.getContext('2d');
+  let light = 0, lightTarget = 0;
 
   function drawCode(seconds) {
-    const boxes = [...document.querySelectorAll('header > *, #content h2, #content .card')].map((n) => n.getBoundingClientRect());
+    light += (lightTarget - light) * .12;
+    if (light < .02) return;
+    if (layer.width !== width || layer.height !== height) {
+      layer.width = width;
+      layer.height = height;
+    }
+    pen.globalCompositeOperation = 'source-over';
+    pen.clearRect(0, 0, width, height);
     for (const s of snippets) {
       const { w, h } = s.plain;
       const x = wrap(s.x - seconds * s.depth * 14 + look.x * s.depth * 90, width + w) - w;
       const y = wrap(s.y - scrollY * s.depth * .35 + look.y * s.depth * 90, height + 60) - 30;
-      // Fade in and out softly instead of popping.
-      s.clear = (s.clear ?? 1) + ((covered(x, y, w, h, boxes) ? 0 : 1) - (s.clear ?? 1)) * (still.matches ? 1 : .2);
-      ctx.globalAlpha = s.clear * (.12 + s.depth * .24) * (width < 600 ? .6 : 1); // quieter behind text on phones
-      ctx.drawImage(s.plain.c, x, y, w, h);
-      // Lines near the mouse or finger light up.
-      const near = 1 - Math.hypot(mouse.x - Math.max(x, Math.min(mouse.x, x + w)), mouse.y - (y + h / 2)) / 170;
-      if (near > 0) {
-        ctx.globalAlpha = near * .8 * s.clear;
-        ctx.drawImage(s.lit.c, x, y, w, h);
-      }
+      pen.globalAlpha = .5 + s.depth * .5;
+      pen.drawImage(s.plain.c, x, y, w, h);
     }
+    pen.globalAlpha = 1;
+    pen.globalCompositeOperation = 'destination-in';
+    const circle = pen.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, LIGHT);
+    circle.addColorStop(0, '#000');
+    circle.addColorStop(.55, 'rgba(0,0,0,.75)');
+    circle.addColorStop(1, 'rgba(0,0,0,0)');
+    pen.fillStyle = circle;
+    pen.fillRect(0, 0, width, height);
+    // Nothing shows through behind text and cards, so they stay easy to read.
+    pen.globalCompositeOperation = 'destination-out';
+    pen.fillStyle = '#000';
+    for (const node of document.querySelectorAll('header > *, #content h2, #content .card')) {
+      const r = node.getBoundingClientRect();
+      pen.beginPath();
+      if (pen.roundRect) pen.roundRect(r.left, r.top, r.width, r.height, 22);
+      else pen.rect(r.left, r.top, r.width, r.height);
+      pen.fill();
+    }
+    ctx.globalAlpha = light;
+    ctx.drawImage(layer, 0, 0, width, height);
   }
-
 
   function draw(seconds) {
     look.x += (target.x - look.x) * .06;
@@ -197,11 +217,17 @@
     if (still.matches) return;
     mouse.x = e.clientX;
     mouse.y = e.clientY;
+    lightTarget = 1;
     target.x = .5 - e.clientX / innerWidth;
     target.y = .5 - e.clientY / innerHeight;
   };
   addEventListener('pointermove', move, { passive: true });
   addEventListener('pointerdown', move, { passive: true });
+  // A finger that scrolls stops sending pointer events, so follow touches too.
+  addEventListener('touchmove', (e) => move(e.touches[0]), { passive: true });
+  addEventListener('touchstart', (e) => move(e.touches[0]), { passive: true });
+  addEventListener('touchend', () => { lightTarget = 0; }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { lightTarget = 0; });
   addEventListener('resize', resize);
   document.addEventListener('visibilitychange', start);
   still.addEventListener('change', start);

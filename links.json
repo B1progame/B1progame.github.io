@@ -13,31 +13,69 @@
           "title": "CCrosshair",
           "text": "Free crosshair overlay for games.",
           "icon": "aim",
-          "url": "https://github.com/B1progame/ccrosshair"
+          "url": "https://github.com/B1progame/ccrosshair",
+          "color": "#67d4ae",
+          "about": "A free crosshair overlay for games. More than 310 crosshairs, animated ones too, AI zoom and game profiles. For Windows; Linux and macOS are experimental.",
+          "logo": "assets/logos/ccrosshair.webp",
+          "shots": [
+            "assets/shots/ccrosshair-1.webp",
+            "assets/shots/ccrosshair-2.webp",
+            "assets/shots/ccrosshair-3.webp"
+          ],
+          "releases": "https://github.com/B1progame/ccrosshair/releases/latest"
         },
         {
           "title": "Obsydyn",
           "text": "Controller-first game launcher. Beta.",
           "icon": "gamepad",
-          "url": "https://github.com/B1progame/Obsydyn"
+          "url": "https://github.com/B1progame/Obsydyn",
+          "color": "#8fb4ff",
+          "about": "A game launcher you use with a controller, for Windows and Linux. It finds your games from Steam, Epic, GOG, Ubisoft, Xbox, emulators and Minecraft and shows them on one screen. Beta.",
+          "logo": "assets/logos/obsydyn.webp",
+          "shots": [
+            "assets/shots/obsydyn-1.webp",
+            "assets/shots/obsydyn-2.webp",
+            "assets/shots/obsydyn-3.webp"
+          ],
+          "website": "https://b1progame.github.io/Obsydyn/"
         },
         {
           "title": "Drop-Air",
           "text": "Share files and text over your Wi-Fi.",
           "icon": "share",
-          "url": "https://github.com/B1progame/drop-air"
+          "url": "https://github.com/B1progame/drop-air",
+          "color": "#4aa8ff",
+          "about": "Share files and text between Windows, iPhone and iPad on the same Wi-Fi. Connect with a QR code.",
+          "logo": "assets/logos/drop-air.webp",
+          "shots": [
+            "assets/shots/drop-air-1.webp",
+            "assets/shots/drop-air-2.webp"
+          ],
+          "releases": "https://github.com/B1progame/drop-air/releases/latest"
         },
         {
           "title": "Crocport",
           "text": "Send files from one computer to another.",
           "icon": "transfer",
-          "url": "https://github.com/B1progame/crocport"
+          "url": "https://github.com/B1progame/crocport",
+          "color": "#35d6c0",
+          "about": "A desktop app for croc. Send files from one computer to another with a short code, encrypted end to end.",
+          "logo": "assets/logos/crocport.webp",
+          "shots": [
+            "assets/shots/crocport-1.webp",
+            "assets/shots/crocport-2.webp"
+          ],
+          "releases": "https://github.com/B1progame/crocport/releases/latest"
         },
         {
           "title": "LOCALDECK",
           "text": "Private offline library for games, tools and learning.",
           "icon": "library",
-          "url": "https://github.com/B1progame/LOCALDECK"
+          "url": "https://github.com/B1progame/LOCALDECK",
+          "color": "#ffb057",
+          "about": "A private offline library for learning, games, tools and HTML projects.",
+          "logo": "assets/logos/localdeck.webp",
+          "website": "https://b1progame.github.io/LOCALDECK/"
         }
       ]
     },
@@ -48,13 +86,30 @@
           "title": "VTOL Launcher",
           "text": "Unofficial launcher for VTOL VR Mod Loader.",
           "icon": "jet",
-          "url": "https://github.com/B1progame/vtol-launcher"
+          "url": "https://github.com/B1progame/vtol-launcher",
+          "color": "#ff6b6b",
+          "about": "An unofficial launcher for VTOL VR Mod Loader on Windows. Manage mods and profiles and join servers.",
+          "logo": "assets/logos/vtol.webp",
+          "shots": [
+            "assets/shots/vtol-1.webp",
+            "assets/shots/vtol-2.webp",
+            "assets/shots/vtol-3.webp"
+          ],
+          "releases": "https://github.com/B1progame/vtol-launcher/releases/latest"
         },
         {
           "title": "MusicXCST",
           "text": "Minecraft mod for custom music CDs.",
           "icon": "disc",
-          "url": "https://github.com/B1progame/musicXCST"
+          "url": "https://github.com/B1progame/musicXCST",
+          "color": "#e0a86a",
+          "about": "A Minecraft mod for your own music discs. Put a song on a disc and play it in a jukebox.",
+          "logo": "assets/logos/musicxcst.webp",
+          "shots": [
+            "assets/shots/musicxcst-1.webp",
+            "assets/shots/musicxcst-2.webp",
+            "assets/shots/musicxcst-3.webp"
+          ]
         }
       ]
     },

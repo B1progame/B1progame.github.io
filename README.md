@@ -3,7 +3,8 @@
 All links and texts are in `links.json`. Add an entry to a group and save.
 
 - An entry with an empty `"url"` is hidden. Paste an address to show it.
-- Icons: aim, gamepad, share, transfer, library, jet, disc, code, camera, note, play, link.
+- Icons: aim, code, camera, note, play, link. A project can use its own `logo` instead.
+- `color`, `about`, `shots`, `releases` and `website` fill the window that opens on a tap.
 - The big card picks itself: the listed project with the most commits in the last 30 days.
   GitHub updates `main.json` once a day. By hand: `python scripts/update_main.py`.
 - Name and sentence in `index.html` should match `links.json` (link previews read the HTML).
