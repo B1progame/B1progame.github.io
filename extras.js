@@ -58,7 +58,7 @@
   });
 
   /* =========================================================================
-     Start animation: four cursors build the page. Each one takes the next
+     Start animation: a team of cursors builds the page. Each one takes the next
      unbuilt part that is on screen. Parts further down are built when you
      scroll to them. Nothing is really searched or downloaded, it is a show.
      ========================================================================= */
@@ -70,7 +70,12 @@
     setTimeout(() => document.body.classList.remove('pre-intro'), 3000);
   }
 
-  const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff']];
+  const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff'],
+    ['Pixel', '#5fe0b8'], ['Sound', '#ffd166'], ['Bugfix', '#ff8080']];
+  const chatter = {
+    en: ['nice!', 'ship it', 'looks good', 'one pixel left', 'love this', 'wow', 'done!'],
+    de: ['schön!', 'fertig!', 'sieht gut aus', '1 px nach links', 'gefällt mir', 'wow', 'passt!'],
+  };
   const ease = 'cubic-bezier(.45, 0, .2, 1)';
   let stopBuild = null;
 
@@ -86,7 +91,13 @@
     const STOP = Symbol('stop');
     const alive = () => { if (dead) throw STOP; };
     const sleep = (ms) => new Promise((resolve) => timers.add(setTimeout(resolve, ms))).then(alive);
-    async function anim(node, frames, options) {
+    // Some animations are awaited a little later. Mark them handled, so skipping is quiet.
+    function anim(node, frames, options) {
+      const playing = play(node, frames, options);
+      playing.catch(() => {});
+      return playing;
+    }
+    async function play(node, frames, options) {
       alive();
       const a = node.animate(frames, { easing: ease, fill: 'both', ...options });
       running.add(a);
@@ -402,15 +413,47 @@
       return null;
     }
 
+    // After the work the team stays a little: clicks around, nudges things, comments.
+    async function hangOut(c, n) {
+      const until = performance.now() + 5000 + n * 350;
+      const words = chatter[document.documentElement.lang] || chatter.en;
+      while (performance.now() < until && !next()) {
+        const spots = jobs.filter((x) => {
+          if (!x.done) return false;
+          const r = x.node.getBoundingClientRect();
+          return r.width && r.top > 0 && r.bottom < innerHeight;
+        });
+        const target = spots[Math.floor(Math.random() * spots.length)];
+        if (!target) break;
+        const b = box(target.node);
+        await moveTo(c, b.x + b.w * (.2 + Math.random() * .6), b.y + b.h * (.3 + Math.random() * .5), 700 + Math.random() * 400);
+        const what = Math.random();
+        if (what < .35) await say(c, words[Math.floor(Math.random() * words.length)], 900);
+        else if (what < .55 && b.w < 260) {
+          await click(c);
+          const nudge = anim(target.node, [{ translate: '0px 0px' }, { translate: '14px -8px' }, { translate: '0px 0px' }], { duration: 700, fill: 'none' });
+          await moveTo(c, c.x + 14, c.y - 8, 350);
+          await moveTo(c, c.x - 14, c.y + 8, 350);
+          await nudge;
+        } else await click(c);
+        await sleep(200 + Math.random() * 500);
+      }
+    }
+
     const skip = add('button', 'button skip', 'Skip animation');
     extras.add(skip);
     async function worker(n) {
-      await sleep(250 + n * 380);
+      await sleep(250 + n * 260);
       const c = cursorFor(n);
-      let idle = false;
+      let idle = false, stayed = false;
       for (;;) {
         const j = next();
         if (!j) {
+          if (!stayed && !jobs.some((x) => x.taken && !x.done)) {
+            stayed = true;
+            await hangOut(c, n);
+            continue;
+          }
           if (jobs.every((x) => x.done)) break;
           if (!idle) { idle = true; c.node.style.opacity = '0'; }
           await sleep(200);
@@ -420,7 +463,7 @@
           idle = false;
           c.node.style.opacity = '';
           c.x = n % 2 ? document.documentElement.clientWidth - 30 : 10;
-          c.y = scrollY + innerHeight * (.3 + n * .12);
+          c.y = scrollY + innerHeight * (.25 + (n % 5) * .13);
         }
         j.taken = true;
         await j.run(c);
@@ -452,7 +495,8 @@
 
     // Hide the skip button while the cursors have nothing to do on screen.
     timers.add(setInterval(() => { skip.hidden = !next() && !jobs.some((j) => j.taken && !j.done); }, 300));
-    Promise.all(team.map((_, n) => worker(n))).then(stop).catch((error) => {
+    // Fewer cursors on small screens, so they do not cover everything.
+    Promise.all(team.slice(0, innerWidth < 600 ? 5 : team.length).map((_, n) => worker(n))).then(stop).catch((error) => {
       if (error === STOP) return;
       console.error(error);
       stop(); // never leave the page half built
