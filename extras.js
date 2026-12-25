@@ -45,6 +45,7 @@
   };
   window.sounds = {
     get on() { return on; },
+    play: (name) => sounds[name](),
     toggle() {
       on = !on;
       store('localStorage', 'sound', on ? 'on' : 'off');
@@ -79,7 +80,7 @@
   const ease = 'cubic-bezier(.45, 0, .2, 1)';
   let stopBuild = null;
 
-  function buildIntro() {
+  function buildIntro({ mishap = false } = {}) {
     stopBuild?.();
     store('sessionStorage', 'intro', '1');
     scrollTo(0, 0);
@@ -440,6 +441,26 @@
       }
     }
 
+    // After the slingshot, the logo falls off once more and has to be fetched again.
+    let victim = mishap ? byNode.get($('.portrait')) : null;
+    async function fallOff(c, node) {
+      victim = null;
+      await sleep(350);
+      sounds.wrong();
+      const down = innerHeight - node.getBoundingClientRect().bottom;
+      const fallen = await anim(node, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `60px ${down}px`, rotate: '150deg' }], { duration: 750, easing: 'cubic-bezier(.5, 0, .9, .5)' });
+      const german = document.documentElement.lang === 'de';
+      await say(c, german ? 'oh nein!' : 'uh oh!', 600, true);
+      const b = box(node);
+      await moveTo(c, b.x + b.w / 2, b.y + b.h / 2, 600);
+      await click(c);
+      const lift = anim(node, [{ translate: `60px ${down}px`, rotate: '150deg' }, { translate: '0px 0px', rotate: '360deg' }], { duration: 900 });
+      fallen.cancel();
+      await moveTo(c, b.x + b.w / 2 - 60, b.y + b.h / 2 - down, 900);
+      (await lift).cancel();
+      await say(c, german ? 'hält!' : 'got it!', 500);
+    }
+
     const skip = add('button', 'button skip', 'Skip animation');
     extras.add(skip);
     async function worker(n) {
@@ -466,8 +487,10 @@
           c.y = scrollY + innerHeight * (.25 + (n % 5) * .13);
         }
         j.taken = true;
+        const unlucky = j === victim;
         await j.run(c);
         show(j.node);
+        if (unlucky) await fallOff(c, j.node);
         j.done = true;
       }
       await anim(c.node, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
@@ -504,7 +527,7 @@
   }
 
   document.addEventListener('built', () => { if (wanted()) buildIntro(); else document.body.classList.remove('pre-intro'); }, { once: true });
-  document.addEventListener('replay', () => { if (!still.matches) buildIntro(); });
+  document.addEventListener('replay', (e) => { if (!still.matches) buildIntro(e.detail || {}); });
   // The page is about to be redrawn (language change): finish the show first.
   document.addEventListener('redraw', () => stopBuild?.());
 

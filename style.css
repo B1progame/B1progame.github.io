@@ -254,7 +254,7 @@ header .buttons .button { margin: 0; }
 
 /* ---------- start animation ---------- */
 .pre-intro main { visibility: hidden; }
-.building .portrait, .building .portrait::before, .building .letter, .building .handle, .building header p, .building .buttons { animation: none; }
+.building .portrait, .building .letter, .building .handle, .building header p, .building .buttons { animation: none; }
 .boot { position: fixed; left: 50%; top: 40%; translate: -50% 0; z-index: 20; margin: 0; min-width: min(320px, 90vw); padding: 16px 20px; border-radius: 16px; background: rgb(10 8 24 / .92); box-shadow: var(--rim); font: 500 .85rem/1.7 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; color: #cdd8ff; pointer-events: none; min-height: 8.5em; }
 .cursor { position: fixed; left: 0; top: 0; z-index: 21; pointer-events: none; }
 .cursor svg { display: block; fill: var(--c); stroke: #fff; stroke-width: 1.2; filter: drop-shadow(0 3px 6px rgb(0 0 0 / .5)); }
@@ -310,3 +310,13 @@ header .buttons .button { margin: 0; }
 .unseen { visibility: hidden; }
 .skip { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 25; background: rgb(18 13 38 / .92); }
 .skip[hidden] { display: none; }
+
+/* ---------- the ring around the logo turns and changes colour ---------- */
+.portrait::before { animation: ring 7s linear infinite; }
+.portrait:hover::before { animation-duration: 1.6s; }
+@keyframes ring { from { rotate: 0deg; filter: hue-rotate(0deg); } to { rotate: 360deg; filter: hue-rotate(360deg); } }
+
+/* ---------- slingshot and code visitors ---------- */
+.sling { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 26; min-width: 200px; padding: 10px 18px; border-radius: 999px; text-align: center; font-weight: 700; pointer-events: none; box-shadow: var(--rim);
+  background: linear-gradient(90deg, rgb(255 111 174 / .9) calc(var(--p, 0) * 100%), rgb(18 13 38 / .92) 0); }
+.codemark { background: color-mix(in srgb, var(--c) 30%, transparent); border: 1px solid var(--c); border-radius: 4px; }

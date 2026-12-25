@@ -171,6 +171,7 @@
       const { width: w, height: h } = s.image;
       const x = wrap(s.x - seconds * s.depth * 14 + look.x * s.depth * 90, width + w) - w - left;
       const y = wrap(s.y - scrollY * s.depth * .35 + look.y * s.depth * 90, height + 60) - 30 - top;
+      s.seen = { x: x + left, y: y + top, w, h }; // where it is in the window
       if (x > side || x + w < 0 || y > side || y + h < 0) continue;
       pen.globalAlpha = .5 + s.depth * .5;
       pen.drawImage(s.image, x, y);
@@ -188,6 +189,13 @@
     ctx.globalAlpha = light;
     ctx.drawImage(layer, left, top);
   }
+
+  // The uncovered code line under this point, if there is one (for fun.js).
+  window.codeAt = (x, y) => {
+    if (light < .5 || boxes.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom)) return null;
+    const hit = snippets.find((s) => s.seen && x > s.seen.x - 12 && x < s.seen.x + s.seen.w + 12 && y > s.seen.y - 12 && y < s.seen.y + s.seen.h + 12);
+    return hit ? () => hit.seen : null;
+  };
 
   /* ---------- loop ---------- */
   function draw(seconds) {
