@@ -320,3 +320,5 @@ header .buttons .button { margin: 0; }
 .sling { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 26; min-width: 200px; padding: 10px 18px; border-radius: 999px; text-align: center; font-weight: 700; pointer-events: none; box-shadow: var(--rim);
   background: linear-gradient(90deg, rgb(255 111 174 / .9) calc(var(--p, 0) * 100%), rgb(18 13 38 / .92) 0); }
 .codemark { background: color-mix(in srgb, var(--c) 30%, transparent); border: 1px solid var(--c); border-radius: 4px; }
+.build-extra.low { z-index: 0; }
+main { position: relative; z-index: 1; }

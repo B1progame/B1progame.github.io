@@ -35,20 +35,25 @@
     main.style.translate = '';
   }
 
+  const arrow = '<svg viewBox="0 0 16 22" width="20" height="27"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg>';
+  function cursorAt(name, colour) {
+    const node = make('build-extra cursor');
+    node.style.setProperty('--c', colour);
+    node.innerHTML = `${arrow}<span>${name}</span>`;
+    return node;
+  }
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const ease = 'cubic-bezier(.45, 0, .2, 1)';
+  let endRescue = null;
+
+  // The page shoots back to the top, everything there drops, and the cursors lift it back.
   async function launch() {
     launching = true;
-    lastLaunch = performance.now();
     meter?.remove();
     meter = null;
     pull = 0;
+    document.dispatchEvent(new Event('redraw')); // finish the start animation if it still runs
     window.sounds?.play('open');
-    // Everything on screen falls off while the page shoots back up.
-    const parts = [...document.querySelectorAll('.portrait, h1, #bio, #stats, header .button, #content h2, #content .card')]
-      .filter((n) => !n.parentElement.closest('.card'))
-      .filter((n) => { const r = n.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
-    const falls = parts.map((node) => node.animate(
-      [{ translate: '0 0', rotate: '0deg' }, { translate: `${(Math.random() - .5) * 200}px ${innerHeight * 1.2}px`, rotate: `${(Math.random() - .5) * 90}deg` }],
-      { duration: 650 + Math.random() * 300, delay: Math.random() * 180, easing: 'cubic-bezier(.5, -.2, .9, .6)', fill: 'forwards' }));
     main.style.translate = '';
     const from = scrollY, started = performance.now();
     await new Promise((done) => {
@@ -62,10 +67,92 @@
       setTimeout(done, 1500); // frames stop in a hidden tab
     });
     scrollTo(0, 0);
-    document.dispatchEvent(new CustomEvent('replay', { detail: { mishap: true } }));
-    falls.forEach((a) => a.cancel());
+    await rescue();
+    lastLaunch = performance.now();
     launching = false;
   }
+
+  async function rescue() {
+    const running = [], cursors = [];
+    let dead = false;
+    const anim = (node, frames, options) => {
+      const a = node.animate(frames, { easing: ease, fill: 'forwards', ...options });
+      running.push(a);
+      return a.finished.catch(() => {});
+    };
+    const parts = [...document.querySelectorAll('.portrait, h1, #bio, #stats, header .button, #content h2, #content .card')]
+      .filter((node) => !node.parentElement.closest('.card'))
+      .map((node) => ({ node, r: node.getBoundingClientRect() }))
+      .filter(({ r }) => r.width && r.bottom > 0 && r.top < innerHeight)
+      .map(({ node, r }) => {
+        node.classList.remove('reveal');
+        // Each part lands at the bottom of the screen, still peeking out.
+        const dx = (Math.random() - .5) * 50;
+        const dy = Math.max(0, innerHeight - r.top - Math.min(r.height, 40 + Math.random() * 60));
+        const turn = (Math.random() - .5) * (r.width > 300 ? 10 : 40);
+        return { node, r, dx, dy, down: { translate: `${dx}px ${dy}px`, rotate: `${turn}deg` }, up: { translate: '0px 0px', rotate: '0deg' } };
+      });
+    const stop = () => {
+      dead = true;
+      endRescue = null;
+      running.forEach((a) => a.cancel());
+      cursors.forEach((c) => c.remove());
+      removeEventListener('resize', resized);
+    };
+    const width = innerWidth;
+    const resized = () => { if (innerWidth !== width) stop(); };
+    addEventListener('resize', resized);
+    endRescue = stop;
+
+    await Promise.all(parts.map((p) => anim(p.node, [p.up, p.down], { duration: 600 + Math.random() * 250, delay: Math.random() * 160, easing: 'cubic-bezier(.5, 0, .9, .6)' })));
+    if (dead) return;
+    window.sounds?.play('drop', 14);
+    await wait(500);
+
+    const queue = [...parts];
+    let slip = parts[Math.floor(Math.random() * parts.length)]; // one gets dropped once
+    const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff'], ['Pixel', '#5fe0b8'], ['Sound', '#ffd166'], ['Bugfix', '#ff8080']];
+    async function worker([name, colour], n) {
+      await wait(n * 130);
+      if (dead) return;
+      const node = cursorAt(name, colour);
+      cursors.push(node);
+      const max = document.documentElement.clientWidth - 30;
+      let at = `${n % 2 ? max : 0}px ${scrollY + innerHeight * .4}px`;
+      node.style.translate = at;
+      const fly = async (x, y, duration) => {
+        const next = `${Math.max(4, Math.min(x, max))}px ${y}px`;
+        await anim(node, [{ translate: at }, { translate: next }], { duration });
+        at = next;
+      };
+      for (let p; !dead && (p = queue.shift());) {
+        const x = p.r.left + scrollX + p.r.width / 2, y = p.r.top + scrollY + Math.min(p.r.height / 2, 60);
+        await fly(x + p.dx, y + p.dy, 500);
+        if (dead) return;
+        window.sounds?.play('click');
+        if (p === slip) {
+          slip = null;
+          const half = { translate: `${p.dx / 2}px ${p.dy * .45}px`, rotate: '-6deg' };
+          await Promise.all([anim(p.node, [p.down, half], { duration: 450 }), fly(x + p.dx / 2, y + p.dy * .45, 450)]);
+          if (dead) return;
+          window.sounds?.play('wrong');
+          const bubble = make('build-extra say bad', german() ? 'Hoppla!' : 'Oops!');
+          cursors.push(bubble);
+          Object.assign(bubble.style, { left: `${Math.min(x + 30, max - 80)}px`, top: `${y + p.dy * .45 - 30}px` });
+          await anim(p.node, [half, p.down], { duration: 420, easing: 'cubic-bezier(.5, 0, .9, .6)' });
+          await fly(x + p.dx, y + p.dy, 400);
+          bubble.remove();
+          if (dead) return;
+        }
+        await Promise.all([anim(p.node, [p.down, p.up], { duration: 800 }), fly(x, y, 800)]);
+      }
+      await anim(node, [{ opacity: 1 }, { opacity: 0 }], { duration: 350 });
+      node.remove();
+    }
+    await Promise.all(team.slice(0, innerWidth < 600 ? 5 : team.length).map(worker));
+    if (!dead) stop();
+  }
+  document.addEventListener('redraw', () => endRescue?.());
 
   addEventListener('wheel', (e) => {
     if (!ready()) return;
@@ -102,35 +189,27 @@
   async function visit(line) {
     visiting++;
     const [name, colour] = team[visits++ % team.length];
-    const cursor = make('build-extra cursor');
-    cursor.style.setProperty('--c', colour);
-    cursor.innerHTML = `<svg viewBox="0 0 16 22" width="20" height="27"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg><span>${name}</span>`;
-    const select = make('build-extra codemark');
-    select.style.setProperty('--c', colour);
-    const side = visits % 2 ? -60 : innerWidth + 60;
-    let at = [side, scrollY + line().y + 80];
-    const fly = async (x, y, duration) => {
-      const a = cursor.animate([{ translate: `${at[0]}px ${at[1]}px` }, { translate: `${x}px ${y}px` }], { duration, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'forwards' });
-      at = [x, y];
-      await a.finished.catch(() => {});
-    };
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     let box = line();
-    await fly(box.x + scrollX, box.y + scrollY, 600);
-    // Drag a selection over the line.
-    box = line();
-    Object.assign(select.style, { left: `${box.x + scrollX - 4}px`, top: `${box.y + scrollY}px`, height: `${box.h}px` });
-    select.animate([{ width: '0px' }, { width: `${box.w + 8}px` }], { duration: 500, fill: 'forwards' });
-    await fly(Math.min(box.x + scrollX + box.w, document.documentElement.clientWidth - 40), box.y + scrollY + box.h - 4, 500);
-    window.sounds?.play('click');
+    const x = box.x + scrollX, y = box.y + scrollY;
+    const cursor = cursorAt(name, colour);
+    const select = make('build-extra codemark');
     const list = remarks[german() ? 'de' : 'en'];
     const bubble = make('build-extra say', list[Math.floor(Math.random() * list.length)]);
-    Object.assign(bubble.style, { left: `${Math.min(at[0] + 24, document.documentElement.clientWidth - 180)}px`, top: `${at[1] - 36}px` });
+    const nodes = [cursor, select, bubble];
+    nodes.forEach((n) => n.classList.add('low'));
+    select.style.setProperty('--c', colour);
+    Object.assign(select.style, { left: `${x - 4}px`, top: `${y}px`, height: `${box.h}px` });
+    Object.assign(bubble.style, { left: `${x}px`, top: `${y + box.h + 30}px`, opacity: 0 });
+    const move = (from, to, duration) => cursor.animate([{ translate: from }, { translate: to }], { duration, easing: ease, fill: 'forwards' }).finished.catch(() => {});
+    cursor.animate([{ opacity: 0 }, { opacity: 1 }], 250);
+    await move(`${x - 30}px ${y + 50}px`, `${x}px ${y + box.h / 2}px`, 450);
+    select.animate([{ width: '0px' }, { width: `${box.w + 8}px` }], { duration: 500, fill: 'forwards' });
+    await move(`${x}px ${y + box.h / 2}px`, `${x + box.w}px ${y + box.h - 4}px`, 500);
+    window.sounds?.play('click');
+    bubble.style.opacity = 1;
     await wait(1300);
-    bubble.remove();
-    select.remove();
-    await fly(visits % 2 ? innerWidth + 60 : -80, at[1] - 120, 700);
-    cursor.remove();
+    await Promise.all(nodes.map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.catch(() => {})));
+    nodes.forEach((n) => n.remove());
     visiting--;
   }
 

@@ -194,7 +194,11 @@
   window.codeAt = (x, y) => {
     if (light < .5 || boxes.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom)) return null;
     const hit = snippets.find((s) => s.seen && x > s.seen.x - 12 && x < s.seen.x + s.seen.w + 12 && y > s.seen.y - 12 && y < s.seen.y + s.seen.h + 12);
-    return hit ? () => hit.seen : null;
+    if (!hit) return null;
+    // Only lines with free room around them, so the visiting cursor never covers a card.
+    const { x: left0, y: top0, w, h } = hit.seen;
+    const covered = boxes.some((r) => left0 - 40 < r.right && left0 + Math.max(w + 90, 190) > r.left && top0 - 8 < r.bottom && top0 + h + 66 > r.top);
+    return covered || left0 < 8 || left0 + w > innerWidth - 8 ? null : () => hit.seen;
   };
 
   /* ---------- loop ---------- */
