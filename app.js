@@ -14,12 +14,12 @@ const words = {
     download: 'Download', downloads: 'See downloads', close: 'Close', more: 'Swipe or scroll sideways for more pictures',
     changes: (n) => `${n} changes in the last 30 days`, releases: 'Newest releases', share: 'Share this page',
     copied: 'Link copied', copy: 'Copy this link:', on: 'Sound on', off: 'Sound off', replay: 'Replay intro',
-    stats: (p, c) => `${p} projects, ${c} changes this month` },
+    stats: (p, c) => `${p} projects, ${c} changes this month`, live: 'live from GitHub' },
   de: { now: 'Daran arbeite ich gerade', look: 'Ansehen', site: 'Webseite', windows: 'Für Windows laden',
     download: 'Download', downloads: 'Zu den Downloads', close: 'Schließen', more: 'Wischen oder seitlich scrollen für mehr Bilder',
     changes: (n) => `${n} Änderungen in den letzten 30 Tagen`, releases: 'Neueste Versionen', share: 'Seite teilen',
     copied: 'Link kopiert', copy: 'Diesen Link kopieren:', on: 'Ton an', off: 'Ton aus', replay: 'Intro nochmal',
-    stats: (p, c) => `${p} Projekte, ${c} Änderungen in diesem Monat` },
+    stats: (p, c) => `${p} Projekte, ${c} Änderungen in diesem Monat`, live: 'live von GitHub' },
 };
 let lang = 'en';
 try { lang = localStorage.getItem('lang') || (navigator.language.startsWith('de') ? 'de' : 'en'); } catch { /* keep English */ }
@@ -217,6 +217,34 @@ function labels() {
   byId('sound').setAttribute('aria-pressed', String(!!window.sounds?.on));
 }
 
+const statsText = (count, main) => t.stats(count, main.live ? main.total : rounded(main.total))
+  + (main.live ? `, ${t.live}` : '');
+
+// Fresh numbers arrive later. Change only the texts, so nothing jumps.
+function update(main) {
+  const before = data[1];
+  data[1] = main;
+  const { groups } = data[0];
+  if (!before || before.url !== main.url) {
+    document.dispatchEvent(new Event('redraw'));
+    render();
+    return;
+  }
+  const whenBuilt = (node, fill) => {
+    if (!node) return;
+    // Wait while the cursors are still typing this part.
+    if (node.classList.contains('waiting') || node.querySelector('.unseen')) setTimeout(whenBuilt, 700, node, fill);
+    else fill(node);
+  };
+  const count = groups.flatMap((g) => g.links).filter((l) => l.about).length;
+  whenBuilt(byId('stats'), (n) => { n.textContent = statsText(count, main); });
+  whenBuilt(document.querySelector('.featured .count'), (n) => { n.textContent = t.changes(main.commits); });
+  whenBuilt(document.querySelector('.releases'), (n) => {
+    const same = JSON.stringify(before.releases) === JSON.stringify(main.releases);
+    if (!same && !n.querySelector('.waiting')) n.replaceChildren(...releases(main.releases).querySelector('.releases').children);
+  });
+}
+
 function render() {
   labels();
   if (!data) return;
@@ -226,7 +254,7 @@ function render() {
   const avatar = byId('avatar');
   if (avatar.getAttribute('src') !== profile.avatar) avatar.src = profile.avatar;
   const projects = groups.flatMap((g) => g.links).filter((l) => l.about);
-  byId('stats').textContent = main?.total ? t.stats(projects.length, rounded(main.total)) : '';
+  byId('stats').textContent = main?.total ? statsText(projects.length, main) : '';
   content.replaceChildren();
   const top = main && groups.flatMap((g) => g.links).find((l) => l.url === main.url);
   if (top) content.append(featured(top, main));
@@ -249,6 +277,7 @@ Promise.all([load('links.json'), load('main.json').catch(() => null)])
     if (name !== byId('name').getAttribute('aria-label') && !still.matches) intro(name);
     render();
     document.dispatchEvent(new Event('built'));
+    window.liveData?.(result[0].groups).then(update).catch(() => { /* main.json stays */ });
   })
   .catch(() => {
     document.body.classList.remove('pre-intro');
@@ -262,6 +291,7 @@ async function setLanguage(next) {
   if (next === lang || switching) return;
   switching = true;
   lang = next;
+  document.dispatchEvent(new Event('redraw'));
   try { localStorage.setItem('lang', lang); } catch { /* not remembered */ }
   document.querySelector('.langbar').dataset.on = lang; // the pill starts sliding at once
   const main = document.querySelector('main');

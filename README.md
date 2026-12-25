@@ -10,4 +10,6 @@ All links and texts are in `links.json`. Add an entry to a group and save.
   GitHub updates `main.json` once a day. By hand: `python scripts/update_main.py`.
 - Name and sentence in `index.html` should match `links.json` (link previews read the HTML).
 
+Visitors ask api.github.com for fresh numbers and releases (live.js); main.json is the fallback.
+
 Test locally: `python -m http.server 4178`, then open http://127.0.0.1:4178

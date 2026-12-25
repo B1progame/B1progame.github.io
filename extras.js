@@ -3,6 +3,11 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const $ = (s) => document.querySelector(s);
   const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+  const add = (tag, className, text) => {
+    const node = make(tag, className, text);
+    document.body.append(node);
+    return node;
+  };
   const store = (area, key, value) => {
     try {
       if (value === undefined) return window[area].getItem(key);
@@ -33,7 +38,9 @@
   }
   const sounds = {
     click: () => tone(660, 990, .08),
+    key: () => tone(1500, 900, .03, .025, 'square'),
     open: () => tone(220, 880, .28, .05, 'triangle'),
+    wrong: () => tone(300, 140, .3, .07, 'sawtooth'),
     drop: (power) => tone(150, 60, .12, Math.min(.12, power / 120)),
   };
   window.sounds = {
@@ -44,160 +51,418 @@
       sounds.open();
       return on;
     },
-    play: (name, value) => sounds[name](value),
   };
   document.addEventListener('click', (e) => {
     if (e.target.closest('a.card, .featured a')) sounds.open();
     else if (e.target.closest('button, a')) sounds.click();
   });
 
-  /* ---------- start animation: cursors build the page ---------- */
-  const wanted = () => !still.matches && document.body.animate
+  /* =========================================================================
+     Start animation: four cursors build the page. Each one takes the next
+     unbuilt part that is on screen. Parts further down are built when you
+     scroll to them. Nothing is really searched or downloaded, it is a show.
+     ========================================================================= */
+  const wanted = () => !still.matches && !!document.body.animate && 'ResizeObserver' in window
     && (location.search.includes('intro') || !store('sessionStorage', 'intro'));
   // Hide the page until the cursors are ready, but never for long.
   if (wanted()) {
     document.body.classList.add('pre-intro');
-    setTimeout(() => document.body.classList.remove('pre-intro'), 2500);
+    setTimeout(() => document.body.classList.remove('pre-intro'), 3000);
   }
 
   const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff']];
-  const ease = 'cubic-bezier(.4, 0, .15, 1)';
-  const spot = (x, y) => `${x}px ${y}px`;
-  let running = null, belowFold = null;
-
-  function makeCursor(n) {
-    const [name, colour] = team[n % team.length];
-    const cursor = make('div', 'cursor');
-    cursor.setAttribute('aria-hidden', 'true');
-    cursor.style.setProperty('--c', colour);
-    cursor.innerHTML = `<svg viewBox="0 0 16 22" width="18" height="24"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg><span>${name}</span>`;
-    document.body.append(cursor);
-    return cursor;
-  }
-
-  // One cursor flies to a part and drags it to its real place. Returns the animations.
-  function drag(cursor, node, { from, to = [0, 0], at, start, approach = 130, time = 340, hidden = true }) {
-    const r = node.getBoundingClientRect();
-    const x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 110);
-    const fly = cursor.animate([{ translate: spot(...at) }, { translate: spot(x + from[0], y + from[1]) }],
-      { delay: start, duration: approach, easing: ease, fill: 'forwards' });
-    const pull = cursor.animate([{ translate: spot(x + from[0], y + from[1]) }, { translate: spot(x + to[0], y + to[1]) }],
-      { delay: start + approach, duration: time, easing: ease, fill: 'forwards' });
-    const part = node.animate([
-      { translate: spot(...from), scale: hidden ? .7 : 1, rotate: `${hidden ? (Math.random() - .5) * 14 : 0}deg`, opacity: hidden ? 0 : 1 },
-      { translate: spot(...from), scale: 1.05, opacity: 1, offset: .12 },
-      { translate: spot(...to), scale: 1, rotate: '0deg', opacity: 1 },
-    ], { delay: start + approach, duration: time, easing: ease, fill: hidden ? 'both' : 'forwards' });
-    return { list: [fly, pull, part], end: [x + to[0], y + to[1]], done: start + approach + time };
-  }
-
-  const scatter = (rect) => {
-    const reach = rect.width > 300 ? .35 : .6;
-    return [(Math.random() - .5) * innerWidth * reach, (Math.random() - .35) * innerHeight * reach * .7];
-  };
-
-  /* Parts further down wait, and a cursor brings each one in when you scroll to it. */
-  let count = 0;
-  function waitFor(parts) {
-    belowFold?.disconnect();
-    belowFold = new IntersectionObserver((entries) => {
-      entries.filter((e) => e.isIntersecting).forEach((entry, i) => {
-        const node = entry.target;
-        belowFold.unobserve(node);
-        const cursor = makeCursor(count++);
-        const rect = node.getBoundingClientRect();
-        const at = [count % 2 ? -40 : innerWidth + 40, rect.top + Math.random() * 120];
-        const move = drag(cursor, node, { from: scatter(rect), at, start: i * 110, approach: 220, time: 460 });
-        node.classList.remove('waiting');
-        const fade = cursor.animate([{ opacity: 1 }, { opacity: 0 }], { delay: move.done, duration: 250, fill: 'forwards' });
-        fade.finished.then(() => { move.list.forEach((a) => a.cancel()); cursor.remove(); }).catch(() => {});
-        sounds.click();
-      });
-    });
-    parts.forEach((node) => { node.classList.add('waiting'); belowFold.observe(node); });
-  }
+  const ease = 'cubic-bezier(.45, 0, .2, 1)';
+  let stopBuild = null;
 
   function buildIntro() {
-    if (running) return;
+    stopBuild?.();
     store('sessionStorage', 'intro', '1');
     scrollTo(0, 0);
-    const body = document.body;
-    belowFold?.disconnect();
-    document.querySelectorAll('.waiting').forEach((n) => n.classList.remove('waiting'));
     document.querySelectorAll('.reveal').forEach((n) => n.classList.remove('reveal'));
-    body.classList.add('building');
-    body.classList.remove('pre-intro');
+    document.body.classList.add('building');
 
-    // Every part of the page, outer parts before the things inside them.
-    const all = [...document.querySelectorAll([
-      '.langbar', '.portrait', '#name', '#handle', '#bio', '#stats', 'header .buttons .button',
-      '#content h2:not(.featured h2)', '#content .card', '.featured .now', '.featured .top > *', '.featured .slides',
-      '.featured > p:not(.now)', '.featured .actions > *', '#content .thumb', '#content .label > *', '.releases a',
-    ].join(','))].filter((n) => n.getBoundingClientRect().width);
-    const visible = all.filter((n) => n.getBoundingClientRect().top < innerHeight - 8);
-    waitFor(all.filter((n) => !visible.includes(n) && n.matches('#content h2, #content .card')));
-
-    const animations = [], nodes = [], timers = [];
-    const add = (node) => { nodes.push(node); return node; };
-    const later = (ms, fn) => timers.push(setTimeout(fn, ms));
-
-    const boot = add(make('pre', 'boot'));
-    boot.setAttribute('aria-hidden', 'true');
-    body.append(boot);
-    ['> npm run benji', '  loading links.json      ok', '  finding main project    ok', '  inviting 4 cursors      ok']
-      .forEach((line, i) => later(i * 130, () => { boot.textContent += `${line}\n`; sounds.click(); }));
-    animations.push(boot.animate([{ opacity: 1 }, { opacity: 0, translate: '-50% -20px' }], { delay: 700, duration: 260, fill: 'both' }));
-
-    const cursors = team.map((_, i) => ({ cursor: add(makeCursor(i)), at: [innerWidth * (i + .5) / team.length, innerHeight + 40], free: 620 + i * 60 }));
-    const landed = new Map();
-    // The first two project cards are dropped in each other's place, then swapped back.
-    const cards = visible.filter((n) => n.matches('li .card')).slice(0, 2);
-    const gap = (a, b) => {
-      const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
-      return [q.left - p.left, q.top - p.top];
-    };
-    const swaps = cards.length === 2 ? [gap(cards[0], cards[1]), gap(cards[1], cards[0])] : [];
-
-    for (const node of visible) {
-      // Whoever is free first takes the next part, but never before its frame has landed.
-      const c = cursors.reduce((a, b) => (b.free < a.free ? b : a));
-      let after = c.free;
-      for (let up = node.parentElement; up; up = up.parentElement) after = Math.max(after, landed.get(up) || 0);
-      const n = cards.indexOf(node);
-      const move = drag(c.cursor, node, { from: scatter(node.getBoundingClientRect()), to: swaps[n], at: c.at, start: after });
-      animations.push(...move.list);
-      c.at = move.end;
-      c.free = move.done;
-      landed.set(node, move.done);
+    const running = new Set(), extras = new Set(), undo = new Set(), timers = new Set();
+    let dead = false;
+    const STOP = Symbol('stop');
+    const alive = () => { if (dead) throw STOP; };
+    const sleep = (ms) => new Promise((resolve) => timers.add(setTimeout(resolve, ms))).then(alive);
+    async function anim(node, frames, options) {
+      alive();
+      const a = node.animate(frames, { easing: ease, fill: 'both', ...options });
+      running.add(a);
+      await a.finished.catch(() => {});
+      alive();
+      return a;
     }
-    let end = Math.max(...cursors.map((c) => c.free));
-    if (swaps.length) {
-      cards.forEach((node, n) => {
-        const move = drag(cursors[n].cursor, node, { from: swaps[n], at: cursors[n].at, start: end + 80, time: 420, hidden: false });
-        animations.push(...move.list);
-        cursors[n].at = move.end;
+    const extra = (className, text) => {
+      const node = add('div', `build-extra ${className}`, text);
+      node.setAttribute('aria-hidden', 'true');
+      extras.add(node);
+      return node;
+    };
+    const drop = (node) => { node.remove(); extras.delete(node); };
+
+    // Positions are on the page, not the window, so scrolling keeps everything lined up.
+    const box = (node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height };
+    };
+    const place = (node, x, y) => { node.style.left = `${x}px`; node.style.top = `${y}px`; };
+
+    function cursorFor(n) {
+      const [name, colour] = team[n];
+      const node = extra('cursor');
+      node.style.setProperty('--c', colour);
+      node.innerHTML = `<svg viewBox="0 0 16 22" width="20" height="27"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg><span>${name}</span>`;
+      const c = { node, colour, x: innerWidth * (n + .5) / team.length, y: scrollY + innerHeight + 40 };
+      node.style.translate = `${c.x}px ${c.y}px`;
+      return c;
+    }
+    async function moveTo(c, x, y, duration = 420) {
+      x = Math.max(4, Math.min(x, document.documentElement.clientWidth - 30));
+      const a = await anim(c.node, [{ translate: `${c.x}px ${c.y}px` }, { translate: `${x}px ${y}px` }], { duration });
+      c.x = x;
+      c.y = y;
+      c.node.style.translate = `${x}px ${y}px`;
+      a.cancel();
+    }
+    async function click(c) {
+      sounds.click();
+      const ring = extra('ring');
+      ring.style.setProperty('--c', c.colour);
+      place(ring, c.x, c.y);
+      anim(ring, [{ scale: .2, opacity: 1 }, { scale: 1.4, opacity: 0 }], { duration: 380 }).then(() => drop(ring)).catch(() => {});
+      await sleep(110);
+    }
+    // A small speech bubble next to the cursor, for "Ctrl+V" and "oops".
+    async function say(c, text, ms = 650, bad = false) {
+      const bubble = extra(`say${bad ? ' bad' : ''}`, text);
+      place(bubble, Math.min(c.x + 26, document.documentElement.clientWidth - 190), c.y - 34);
+      await anim(bubble, [{ opacity: 0, scale: .7 }, { opacity: 1, scale: 1 }], { duration: 180 });
+      await sleep(ms);
+      drop(bubble);
+    }
+    const show = (node) => node.classList.remove('waiting');
+
+    /* ---------- the ways a part can be made ---------- */
+
+    // Drag it in from the side.
+    async function drag(c, node, fromX, fromY) {
+      const b = box(node);
+      const x = b.x + b.w / 2, y = b.y + Math.min(b.h / 2, 100);
+      const dx = fromX ?? (Math.random() - .5) * 240, dy = fromY ?? 70 + Math.random() * 90;
+      await moveTo(c, x + dx, y + dy);
+      await click(c);
+      show(node);
+      const part = anim(node, [
+        { translate: `${dx}px ${dy}px`, scale: .7, rotate: `${(Math.random() - .5) * 16}deg`, opacity: 0 },
+        { translate: `${dx}px ${dy}px`, scale: 1.06, opacity: 1, offset: .2 },
+        { translate: '0px 0px', scale: 1, rotate: '0deg', opacity: 1 },
+      ], { duration: 620 });
+      await sleep(124);
+      await moveTo(c, x, y, 496);
+      (await part).cancel();
+    }
+
+    // Draw its outline like in a design tool, then fill it.
+    async function draw(c, node) {
+      const b = box(node);
+      await moveTo(c, b.x, b.y);
+      await click(c);
+      const frame = extra('frame');
+      frame.style.setProperty('--c', c.colour);
+      frame.style.borderRadius = getComputedStyle(node).borderRadius;
+      place(frame, b.x, b.y);
+      const tag = make('span', '', '0 × 0');
+      frame.append(tag);
+      const grow = anim(frame, [{ width: '0px', height: '0px' }, { width: `${b.w}px`, height: `${b.h}px` }], { duration: 750 });
+      const size = setInterval(() => { tag.textContent = `${Math.round(frame.offsetWidth)} × ${Math.round(frame.offsetHeight)}`; }, 60);
+      timers.add(size);
+      await moveTo(c, b.x + b.w, b.y + b.h, 750);
+      await grow;
+      clearInterval(size);
+      tag.textContent = `${Math.round(b.w)} × ${Math.round(b.h)}`;
+      await click(c);
+      show(node);
+      (await anim(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 })).cancel();
+      drop(frame);
+    }
+
+    // Type the text letter by letter. With a typo, it goes back and fixes it.
+    async function type(c, node, typo) {
+      if (node.children.length) return drag(c, node);
+      const text = node.textContent;
+      const done = make('span', '', ''), caret = make('span', 'caret'), rest = make('span', 'unseen', text);
+      const restore = () => { node.textContent = text; };
+      undo.add(restore);
+      const b = box(node);
+      await moveTo(c, b.x, b.y + 8);
+      await click(c);
+      node.replaceChildren(done, caret, rest);
+      show(node);
+      const speed = Math.max(16, Math.min(70, 1300 / text.length));
+      const at = typo ? text.indexOf(typo[0]) : -1;
+      const write = async (value, hidden) => {
+        done.textContent = value;
+        rest.textContent = hidden;
+        sounds.key();
+        await sleep(speed + Math.random() * speed * .6);
+      };
+      for (let i = 1; i <= text.length; i++) {
+        await write(text.slice(0, i), text.slice(i));
+        if (at >= 0 && i === at) {
+          const wrong = typo[1];
+          for (let k = 1; k <= wrong.length; k++) await write(text.slice(0, at) + wrong.slice(0, k), text.slice(at + k));
+          sounds.wrong();
+          await say(c, 'typo!', 450, true);
+          for (let k = wrong.length - 1; k >= 0; k--) await write(text.slice(0, at) + wrong.slice(0, k), text.slice(at + k));
+        }
+      }
+      restore();
+      undo.delete(restore);
+    }
+
+    // Write the picture as code first, then "run" it.
+    async function code(c, node) {
+      const b = box(node);
+      await moveTo(c, b.x + b.w, b.y + b.h / 2);
+      const chip = extra('chip');
+      place(chip, Math.max(8, Math.min(b.x + b.w / 2 - 110, document.documentElement.clientWidth - 232)), b.y + b.h / 2 - 20);
+      const line = '<img src="logo.jpg">';
+      for (let i = 1; i <= line.length; i++) {
+        chip.textContent = line.slice(0, i);
+        sounds.key();
+        await sleep(45);
+      }
+      await sleep(280);
+      await say(c, 'Ctrl + Enter', 420);
+      drop(chip);
+      show(node);
+      sounds.open();
+      (await anim(node, [{ scale: .2, rotate: '-200deg', opacity: 0 }, { scale: 1.15, rotate: '10deg', opacity: 1 }, { scale: 1, rotate: '0deg' }], { duration: 700 })).cancel();
+    }
+
+    // "Search the internet" for a picture and drag the chosen one in.
+    async function search(c, node) {
+      const b = box(node);
+      const pictures = [...document.querySelectorAll('.thumb:not(.blank) img')].slice(0, 2).map((i) => i.src);
+      const right = node.querySelector('img')?.src;
+      if (!right) return drag(c, node);
+      const name = node.closest('.card')?.querySelector('h2, strong')?.textContent || 'app';
+      const panel = extra('finder');
+      const width = Math.min(300, document.documentElement.clientWidth - 16);
+      panel.style.width = `${width}px`;
+      const px = Math.max(8, Math.min(b.x + b.w / 2 - width / 2, document.documentElement.clientWidth - width - 8));
+      place(panel, px, b.y + 12);
+      const field = make('p', 'query'), results = make('div', 'results');
+      panel.append(field, results);
+      await anim(panel, [{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: 300 });
+      await moveTo(c, px + 30, b.y + 36);
+      await click(c);
+      const query = `${name.toLowerCase()} screenshot`;
+      for (let i = 1; i <= query.length; i++) {
+        field.textContent = query.slice(0, i);
+        sounds.key();
+        await sleep(38);
+      }
+      field.textContent = `${query}  ·  searching`;
+      await sleep(450);
+      field.textContent = query;
+      const tiles = [pictures[0], right, pictures[1]].filter(Boolean).map((src) => {
+        const image = make('img');
+        image.src = src;
+        image.alt = '';
+        results.append(image);
+        return image;
       });
-      end += 80 + 130 + 420;
+      await sleep(350);
+      const pick = tiles.find((tile) => tile.src === right);
+      const p = box(pick);
+      await moveTo(c, p.x + p.w / 2, p.y + p.h / 2);
+      await click(c);
+      pick.classList.add('picked');
+      await sleep(250);
+      drop(panel);
+      await fly(c, right, p, box(node));
+      show(node);
     }
-    cursors.forEach((c) => animations.push(c.cursor.animate([{ opacity: 1 }, { opacity: 0 }], { delay: end, duration: 300, fill: 'forwards' })));
 
-    const skip = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
-    const stop = () => {
-      if (!running) return;
-      running = null;
-      timers.forEach(clearTimeout);
-      animations.forEach((a) => a.cancel()); // everything is already at its real place
-      nodes.forEach((n) => n.remove());
-      skip.forEach((type) => removeEventListener(type, stop));
+    // A copy of a picture travels with the cursor and grows into its place.
+    async function fly(c, src, from, to) {
+      const ghost = extra('ghost');
+      ghost.style.backgroundImage = `url("${src}")`;
+      place(ghost, to.x, to.y);
+      ghost.style.width = `${to.w}px`;
+      ghost.style.height = `${to.h}px`;
+      const start = `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.w / to.w}, ${from.h / to.h})`;
+      const travel = anim(ghost, [{ transform: start }, { transform: 'none' }], { duration: 700 });
+      await moveTo(c, to.x + to.w / 2, to.y + to.h / 2, 700);
+      await travel;
+      drop(ghost);
+    }
+
+    // Paste the wrong picture, notice it, undo, paste the right one.
+    async function mistake(c, node) {
+      const right = node.querySelector('img')?.src;
+      const wrong = [...document.querySelectorAll('.thumb:not(.blank) img')].map((i) => i.src).reverse().find((src) => src !== right);
+      if (!right || !wrong) return drag(c, node);
+      const b = box(node);
+      const corner = { x: b.x + b.w * .7, y: b.y + b.h + 30, w: b.w * .3, h: b.h * .3 };
+      await moveTo(c, corner.x, corner.y);
+      await say(c, 'Ctrl + V', 350);
+      await fly(c, wrong, corner, b);
+      const oops = extra('ghost wrong');
+      oops.style.backgroundImage = `url("${wrong}")`;
+      place(oops, b.x, b.y);
+      oops.style.width = `${b.w}px`;
+      oops.style.height = `${b.h}px`;
+      sounds.wrong();
+      anim(oops, [{ translate: '0' }, { translate: '-9px' }, { translate: '9px' }, { translate: '-5px' }, { translate: '0' }], { duration: 350 }).catch(() => {});
+      await say(c, 'Oops, wrong app', 800, true);
+      await say(c, 'Ctrl + Z', 380);
+      await anim(oops, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: .6, rotate: '8deg' }], { duration: 320 });
+      drop(oops);
+      await say(c, 'Ctrl + V', 300);
+      await fly(c, right, corner, b);
+      show(node);
+    }
+
+    // Copy the card next to it, paste it here.
+    async function paste(c, node, source) {
+      const b = box(node), s = box(source);
+      await moveTo(c, s.x + s.w / 2, s.y + s.h / 2);
+      await click(c);
+      await say(c, 'Ctrl + C', 420);
+      const copy = extra('frame filled');
+      copy.style.setProperty('--c', c.colour);
+      copy.style.borderRadius = getComputedStyle(node).borderRadius;
+      copy.style.width = `${b.w}px`;
+      copy.style.height = `${b.h}px`;
+      place(copy, b.x, b.y);
+      const travel = anim(copy, [{ translate: `${s.x - b.x}px ${s.y - b.y}px`, opacity: .4 }, { translate: '0px 0px', opacity: 1 }], { duration: 650 });
+      await moveTo(c, b.x + b.w / 2, b.y + b.h / 2, 650);
+      await travel;
+      await say(c, 'Ctrl + V', 320);
+      show(node);
+      (await anim(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 })).cancel();
+      drop(copy);
+    }
+
+    /* ---------- the list of parts ---------- */
+    const jobs = [], byNode = new Map();
+    function job(selector, run) {
+      document.querySelectorAll(selector).forEach((node, i) => {
+        if (byNode.has(node) || !node.getBoundingClientRect().width) return;
+        const item = { node, run: (c) => run(c, node, i), taken: false, done: false };
+        jobs.push(item);
+        byNode.set(node, item);
+      });
+    }
+    job('.langbar', (c, n) => drag(c, n, 0, 60));
+    job('.portrait', code);
+    job('#name', (c, n) => drag(c, n, -160, 40));
+    job('#handle', (c, n) => type(c, n));
+    job('#bio', (c, n) => type(c, n, ['game', 'gmae']));
+    job('#stats', (c, n) => type(c, n));
+    job('header .buttons .button', (c, n) => drag(c, n));
+    job('#content .featured', draw);
+    job('.featured .now', (c, n) => type(c, n));
+    job('.featured .top > *', (c, n) => (n.matches('h2') ? type(c, n) : drag(c, n)));
+    job('.featured .slides', search);
+    job('.featured > p:not(.now)', (c, n) => type(c, n));
+    job('.featured .actions > *', (c, n) => drag(c, n));
+    job('#content section > h2', (c, n) => type(c, n));
+    const cards = [...document.querySelectorAll('#content li .card')];
+    job('#content .card', (c, n) => (n === cards[1] && byNode.get(cards[0])?.done ? paste(c, n, cards[0]) : draw(c, n)));
+    job('#content .thumb', (c, n, i) => (i === 0 ? mistake(c, n) : i === 3 ? search(c, n) : drag(c, n)));
+    job('#content .label > .logo, #content .label > span:not(.logo) > .logo', (c, n) => drag(c, n, -90, 40));
+    job('#content .label strong', (c, n) => type(c, n));
+    job('#content .label small', (c, n) => type(c, n));
+    job('.releases a', (c, n) => drag(c, n, 140, 0));
+    jobs.forEach((j) => j.node.classList.add('waiting'));
+    document.body.classList.remove('pre-intro');
+
+    // A part is free once the frames around it are built.
+    const ready = (j) => {
+      for (let up = j.node.parentElement; up; up = up.parentElement) {
+        const outer = byNode.get(up);
+        if (outer && !outer.done) return false;
+      }
+      return true;
     };
-    running = stop;
-    later(end + 350, stop);
-    // Any tap, key or scroll skips it. The tap still reaches the page.
-    skip.forEach((type) => addEventListener(type, stop, { passive: true }));
+    function next() {
+      for (const j of jobs) {
+        if (j.taken || !ready(j)) continue;
+        const r = j.node.getBoundingClientRect();
+        if (r.bottom < 0) { // scrolled past it already
+          j.taken = j.done = true;
+          show(j.node);
+        } else if (r.top < innerHeight - 20) return j;
+      }
+      return null;
+    }
+
+    const skip = add('button', 'button skip', 'Skip animation');
+    extras.add(skip);
+    async function worker(n) {
+      await sleep(250 + n * 380);
+      const c = cursorFor(n);
+      let idle = false;
+      for (;;) {
+        const j = next();
+        if (!j) {
+          if (jobs.every((x) => x.done)) break;
+          if (!idle) { idle = true; c.node.style.opacity = '0'; }
+          await sleep(200);
+          continue;
+        }
+        if (idle || c.y < scrollY - 40 || c.y > scrollY + innerHeight + 60) {
+          idle = false;
+          c.node.style.opacity = '';
+          c.x = n % 2 ? document.documentElement.clientWidth - 30 : 10;
+          c.y = scrollY + innerHeight * (.3 + n * .12);
+        }
+        j.taken = true;
+        await j.run(c);
+        show(j.node);
+        j.done = true;
+      }
+      await anim(c.node, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
+    }
+
+    function stop() {
+      if (dead) return;
+      dead = true;
+      stopBuild = null;
+      timers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+      running.forEach((a) => a.cancel());
+      undo.forEach((restore) => restore());
+      extras.forEach((node) => node.remove());
+      jobs.forEach((j) => show(j.node));
+      removeEventListener('keydown', escape);
+      removeEventListener('resize', resized);
+    }
+    const escape = (e) => { if (e.key === 'Escape') stop(); };
+    const width = innerWidth;
+    const resized = () => { if (innerWidth !== width) stop(); };
+    skip.addEventListener('click', stop);
+    addEventListener('keydown', escape);
+    addEventListener('resize', resized);
+    stopBuild = stop;
+
+    // Hide the skip button while the cursors have nothing to do on screen.
+    timers.add(setInterval(() => { skip.hidden = !next() && !jobs.some((j) => j.taken && !j.done); }, 300));
+    Promise.all(team.map((_, n) => worker(n))).then(stop).catch((error) => {
+      if (error === STOP) return;
+      console.error(error);
+      stop(); // never leave the page half built
+    });
   }
 
   document.addEventListener('built', () => { if (wanted()) buildIntro(); else document.body.classList.remove('pre-intro'); }, { once: true });
-  document.addEventListener('replay', () => { if (!still.matches) { document.body.classList.add('pre-intro'); setTimeout(buildIntro, 50); } });
+  document.addEventListener('replay', () => { if (!still.matches) buildIntro(); });
+  // The page is about to be redrawn (language change): finish the show first.
+  document.addEventListener('redraw', () => stopBuild?.());
 
   /* ---------- easter egg: tap the logo 5 times and gravity switches on ---------- */
   let taps = [], world = null;
@@ -211,7 +476,7 @@
   });
 
   function fall() {
-    running?.();
+    stopBuild?.();
     const parts = [...document.querySelectorAll('.portrait, h1, #bio, #stats, header .button, #content h2, #content .card')]
       .filter((n) => !n.parentElement.closest('.card'))
       .map((node) => ({ node, rect: node.getBoundingClientRect() }))
@@ -293,11 +558,5 @@
     listeners.forEach(([type, fn]) => addEventListener(type, fn, true));
     world = stop;
     step();
-  }
-
-  function add(tag, className, text) {
-    const node = make(tag, className, text);
-    document.body.append(node);
-    return node;
   }
 })();
