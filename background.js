@@ -163,7 +163,7 @@
     const left = mouse.x - LIGHT, top = mouse.y - LIGHT, side = LIGHT * 2;
     // Reading element positions is slow, so only do it a few times a second.
     if (ticks % 8 === 0 || !boxes.length) {
-      boxes = [...document.querySelectorAll('header > *, #content h2, #content .card')].map((n) => n.getBoundingClientRect());
+      boxes = [...document.querySelectorAll('header > *, #content h2, #content .card, .workshop')].map((n) => n.getBoundingClientRect());
     }
     pen.globalCompositeOperation = 'source-over';
     pen.clearRect(0, 0, side, side);

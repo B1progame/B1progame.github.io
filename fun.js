@@ -11,29 +11,62 @@
   };
   const busy = () => document.body.classList.contains('falling') || !!document.querySelector('dialog[open]');
 
-  /* ---------- slingshot: keep scrolling at the bottom ---------- */
+  /* ---------- slingshot: pull past the bottom, then let go ---------- */
   const main = document.querySelector('main');
-  let pull = 0, need = 1100, meter = null, relaxTimer = 0, launching = false, lastLaunch = -10000, touchY = null;
+  let raw = 0, part = 0, band = null, releaseTimer = 0, launching = false, lastLaunch = -10000, touchY = null;
   const atBottom = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 3 && scrollY > 200;
-  const ready = () => !still.matches && !launching && !busy() && performance.now() - lastLaunch > 6000;
+  const ready = () => !still.matches && !launching && !busy() && performance.now() - lastLaunch > 3000;
+  const ARMED = .82;
 
+  // The further you pull, the less it gives: it gets harder and harder.
   function stretch(amount) {
-    pull = Math.max(0, amount);
-    const part = Math.min(1, pull / need);
-    meter ||= make('sling');
-    meter.textContent = german() ? (part < 1 ? 'Weiter ziehen …' : 'Loslassen!') : (part < 1 ? 'Keep pulling …' : 'Let go!');
-    meter.style.setProperty('--p', part);
-    main.style.translate = `0 ${-part * 110}px`; // the page stretches like a rubber band
+    raw = Math.max(0, amount);
+    part = 1 - Math.exp(-raw / 650);
+    if (!band) {
+      band = make('sling');
+      band.innerHTML = '<svg preserveAspectRatio="none" viewBox="0 0 100 100"><path/></svg><span></span>';
+    }
+    const armed = part >= ARMED;
+    band.classList.toggle('armed', armed);
+    band.lastChild.textContent = armed ? (german() ? 'Loslassen!' : 'Let go!') : (german() ? 'Fester ziehen …' : 'Pull harder …');
+    band.querySelector('path').setAttribute('d', `M0 100 Q50 ${100 - part * 185} 100 100`);
+    main.style.translate = `0 ${-part * 170}px`;
   }
 
   function relax() {
-    if (!pull) return;
-    pull = 0;
-    meter?.remove();
-    meter = null;
-    main.animate([{ translate: main.style.translate || '0 0' }, { translate: '0 14px' }, { translate: '0 0' }], { duration: 450, easing: 'ease-out' });
+    if (!raw) return;
+    raw = part = 0;
+    band?.remove();
+    band = null;
+    main.animate([{ translate: main.style.translate || '0 0' }, { translate: '0 22px' }, { translate: '0 -8px' }, { translate: '0 0' }], { duration: 550, easing: 'ease-out' });
     main.style.translate = '';
   }
+
+  function letGo() {
+    clearTimeout(releaseTimer);
+    if (part >= ARMED && ready()) launch();
+    else relax();
+  }
+
+  addEventListener('wheel', (e) => {
+    if (!ready() || e.ctrlKey) return;
+    if (e.deltaY < 0 || !atBottom()) return relax();
+    stretch(raw + Math.min(e.deltaY, 120));
+    // Letting go of a mouse wheel or touchpad means: no more scrolling for a moment.
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(letGo, 350);
+  }, { passive: true });
+  addEventListener('touchstart', (e) => { touchY = ready() && atBottom() ? e.touches[0].clientY : null; }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (touchY !== null) stretch((touchY - e.touches[0].clientY) * 6);
+  }, { passive: true });
+  const release = () => {
+    if (touchY === null) return;
+    touchY = null;
+    letGo();
+  };
+  addEventListener('touchend', release, { passive: true });
+  addEventListener('touchcancel', release, { passive: true });
 
   const arrow = '<svg viewBox="0 0 16 22" width="20" height="27"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg>';
   function cursorAt(name, colour) {
@@ -46,27 +79,28 @@
   const ease = 'cubic-bezier(.45, 0, .2, 1)';
   let endRescue = null;
 
-  // The page shoots back to the top, everything there drops, and the cursors lift it back.
+  const loose = () => [...document.querySelectorAll('.portrait, h1, #bio, #stats, header .button, #content h2, #content .card')]
+    .filter((node) => !node.parentElement.closest('.card'))
+    .map((node) => ({ node, r: node.getBoundingClientRect() }))
+    .filter(({ r }) => r.width && r.bottom > 0 && r.top < innerHeight);
+
+  // Let go: everything flies up, the page shoots to the top, it all falls down, the cursors tidy up.
   async function launch() {
     launching = true;
-    meter?.remove();
-    meter = null;
-    pull = 0;
     document.dispatchEvent(new Event('redraw')); // finish the start animation if it still runs
+    const thrown = loose().map(({ node, r }) => {
+      node.classList.remove('reveal');
+      return node.animate([{ translate: '0 0' }, { translate: `${(Math.random() - .5) * 160}px ${-r.bottom - 80}px`, rotate: `${(Math.random() - .5) * 60}deg` }],
+        { duration: 300 + Math.random() * 150, easing: 'cubic-bezier(.3, 0, .8, .5)', fill: 'forwards' });
+    });
+    band?.remove();
+    band = null;
+    raw = part = 0;
     window.sounds?.play('open');
     main.style.translate = '';
-    const from = scrollY, started = performance.now();
-    await new Promise((done) => {
-      const step = (now) => {
-        const t = Math.min(1, (now - started) / 900);
-        scrollTo(0, from * (1 - t) ** 4);
-        if (t < 1) requestAnimationFrame(step);
-        else done();
-      };
-      requestAnimationFrame(step);
-      setTimeout(done, 1500); // frames stop in a hidden tab
-    });
+    await wait(420);
     scrollTo(0, 0);
+    thrown.forEach((a) => a.cancel());
     await rescue();
     lastLaunch = performance.now();
     launching = false;
@@ -80,18 +114,14 @@
       running.push(a);
       return a.finished.catch(() => {});
     };
-    const parts = [...document.querySelectorAll('.portrait, h1, #bio, #stats, header .button, #content h2, #content .card')]
-      .filter((node) => !node.parentElement.closest('.card'))
-      .map((node) => ({ node, r: node.getBoundingClientRect() }))
-      .filter(({ r }) => r.width && r.bottom > 0 && r.top < innerHeight)
-      .map(({ node, r }) => {
-        node.classList.remove('reveal');
-        // Each part lands at the bottom of the screen, still peeking out.
-        const dx = (Math.random() - .5) * 50;
-        const dy = Math.max(0, innerHeight - r.top - Math.min(r.height, 40 + Math.random() * 60));
-        const turn = (Math.random() - .5) * (r.width > 300 ? 10 : 40);
-        return { node, r, dx, dy, down: { translate: `${dx}px ${dy}px`, rotate: `${turn}deg` }, up: { translate: '0px 0px', rotate: '0deg' } };
-      });
+    const parts = loose().map(({ node, r }) => {
+      node.classList.remove('reveal');
+      // Each part lands at the bottom of the screen, still peeking out.
+      const dx = (Math.random() - .5) * 50;
+      const dy = Math.max(0, innerHeight - r.top - Math.min(r.height, 40 + Math.random() * 60));
+      const turn = (Math.random() - .5) * (r.width > 300 ? 10 : 40);
+      return { node, r, dx, dy, down: { translate: `${dx}px ${dy}px`, rotate: `${turn}deg` }, up: { translate: '0px 0px', rotate: '0deg' } };
+    });
     const stop = () => {
       dead = true;
       endRescue = null;
@@ -104,7 +134,17 @@
     addEventListener('resize', resized);
     endRescue = stop;
 
-    await Promise.all(parts.map((p) => anim(p.node, [p.up, p.down], { duration: 600 + Math.random() * 250, delay: Math.random() * 160, easing: 'cubic-bezier(.5, 0, .9, .6)' })));
+    // Flying in from below, over the top of the arc, down to the floor, one bounce.
+    await Promise.all(parts.map((p) => {
+      const top = -p.r.top * (.3 + Math.random() * .6);
+      return anim(p.node, [
+        { translate: `0px ${innerHeight - p.r.top + 60}px`, rotate: '0deg', easing: 'cubic-bezier(.2, .7, .5, 1)' },
+        { translate: `${p.dx / 2}px ${top}px`, rotate: `${(Math.random() - .5) * 50}deg`, offset: .42, easing: 'cubic-bezier(.5, 0, .9, .6)' },
+        { ...p.down, offset: .82, easing: 'ease-out' },
+        { translate: `${p.dx}px ${p.dy - 24}px`, rotate: p.down.rotate, offset: .91, easing: 'ease-in' },
+        p.down,
+      ], { duration: 1500 + Math.random() * 350 });
+    }));
     if (dead) return;
     window.sounds?.play('drop', 14);
     await wait(500);
@@ -153,30 +193,6 @@
     if (!dead) stop();
   }
   document.addEventListener('redraw', () => endRescue?.());
-
-  addEventListener('wheel', (e) => {
-    if (!ready()) return;
-    if (!atBottom() || e.deltaY <= 0) return relax();
-    need = 1100;
-    stretch(pull + Math.min(e.deltaY, 140));
-    clearTimeout(relaxTimer);
-    if (pull >= need) launch();
-    else relaxTimer = setTimeout(relax, 450);
-  }, { passive: true });
-  addEventListener('touchstart', (e) => { touchY = ready() && atBottom() ? e.touches[0].clientY : null; }, { passive: true });
-  addEventListener('touchmove', (e) => {
-    if (touchY === null) return;
-    need = 170;
-    stretch(touchY - e.touches[0].clientY);
-  }, { passive: true });
-  const release = () => {
-    if (touchY === null) return;
-    touchY = null;
-    if (pull >= need && ready()) launch();
-    else relax();
-  };
-  addEventListener('touchend', release, { passive: true });
-  addEventListener('touchcancel', release, { passive: true });
 
   /* ---------- hover the hidden code and a cursor comes to check it ---------- */
   const remarks = {

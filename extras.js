@@ -63,8 +63,9 @@
      unbuilt part that is on screen. Parts further down are built when you
      scroll to them. Nothing is really searched or downloaded, it is a show.
      ========================================================================= */
-  const wanted = () => !still.matches && !!document.body.animate && 'ResizeObserver' in window
-    && (location.search.includes('intro') || !store('sessionStorage', 'intro'));
+  // Every visit and every refresh builds the page again, starting at the top.
+  const wanted = () => !still.matches && !!document.body.animate && 'ResizeObserver' in window;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   // Hide the page until the cursors are ready, but never for long.
   if (wanted()) {
     document.body.classList.add('pre-intro');
@@ -82,7 +83,6 @@
 
   function buildIntro() {
     stopBuild?.();
-    store('sessionStorage', 'intro', '1');
     scrollTo(0, 0);
     document.querySelectorAll('.reveal').forEach((n) => n.classList.remove('reveal'));
     document.body.classList.add('building');
