@@ -33,9 +33,9 @@
           "about": "A game launcher you use with a controller, for Windows and Linux. It finds your games from Steam, Epic, GOG, Ubisoft, Xbox, emulators and Minecraft and shows them on one screen. Beta.",
           "logo": "assets/logos/obsydyn.webp",
           "shots": [
-            "assets/shots/obsydyn-1.webp",
             "assets/shots/obsydyn-2.webp",
-            "assets/shots/obsydyn-3.webp"
+            "assets/shots/obsydyn-3.webp",
+            "assets/shots/obsydyn-1.webp"
           ],
           "website": "https://b1progame.github.io/Obsydyn/"
         },
