@@ -124,12 +124,14 @@
       running.push(a);
       return a.finished.catch(() => {});
     };
-    const parts = loose().map(({ node, r }) => {
+    const found = loose();
+    // The same fall for every part keeps the layout together, so nothing crosses over anything else.
+    const dy = innerHeight + 60 - Math.min(...found.map(({ r }) => r.top));
+    const parts = found.map(({ node, r }) => {
       node.classList.remove('reveal');
       // It falls right out of the screen, so nothing piles up on top of anything else.
-      const dx = (Math.random() - .5) * 16;
-      const dy = innerHeight - r.top + 60;
-      const turn = (Math.random() - .5) * (r.width > 300 ? 4 : 8);
+      const dx = 0;
+      const turn = (Math.random() - .5) * (r.width > 300 ? 2 : 4);
       return { node, r, dx, dy, down: { translate: `${dx}px ${dy}px`, rotate: `${turn}deg` }, up: { translate: '0px 0px', rotate: '0deg' } };
     });
     const stop = () => {
