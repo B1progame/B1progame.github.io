@@ -238,3 +238,5 @@ h2.reveal { transition: opacity .6s, translate .7s; }
   .card { background: rgb(22 17 42 / .94); }
 }
 .gallery { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .35) transparent; }
+.thumb.blank { display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 22%, rgb(10 8 24 / .5)); }
+.thumb.blank img { width: 96px; height: 96px; border-radius: 24px; object-fit: contain; }

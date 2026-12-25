@@ -122,6 +122,11 @@ function card(link) {
     anchor.classList.add('pictured');
     anchor.prepend(el('span', { className: 'thumb' }, picture(link.shots[0])));
   }
+  else if (link.about && link.logo) {
+    // No screenshot yet: show the logo large, so the card is not half empty.
+    anchor.classList.add('pictured');
+    anchor.prepend(el('span', { className: 'thumb blank' }, picture(link.logo)));
+  }
   return el('li', {}, colour(opens(anchor, link), link));
 }
 
