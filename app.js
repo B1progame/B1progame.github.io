@@ -13,12 +13,12 @@ const words = {
   en: { now: 'What I am working on now', look: 'Look inside', site: 'Website', windows: 'Download for Windows',
     download: 'Download', downloads: 'See downloads', close: 'Close', more: 'Swipe or scroll sideways for more pictures',
     changes: (n) => `${n} changes in the last 30 days`, releases: 'Newest releases', share: 'Share this page',
-    copied: 'Link copied', copy: 'Copy this link:', other: 'Deutsch', on: 'Sound on', off: 'Sound off', replay: 'Replay intro',
+    copied: 'Link copied', copy: 'Copy this link:', on: 'Sound on', off: 'Sound off', replay: 'Replay intro',
     stats: (p, c) => `${p} projects, ${c} changes this month` },
   de: { now: 'Daran arbeite ich gerade', look: 'Ansehen', site: 'Webseite', windows: 'Für Windows laden',
     download: 'Download', downloads: 'Zu den Downloads', close: 'Schließen', more: 'Wischen oder seitlich scrollen für mehr Bilder',
     changes: (n) => `${n} Änderungen in den letzten 30 Tagen`, releases: 'Neueste Versionen', share: 'Seite teilen',
-    copied: 'Link kopiert', copy: 'Diesen Link kopieren:', other: 'English', on: 'Ton an', off: 'Ton aus', replay: 'Intro nochmal',
+    copied: 'Link kopiert', copy: 'Diesen Link kopieren:', on: 'Ton an', off: 'Ton aus', replay: 'Intro nochmal',
     stats: (p, c) => `${p} Projekte, ${c} Änderungen in diesem Monat` },
 };
 let lang = 'en';
@@ -196,6 +196,7 @@ const byId = (id) => document.getElementById(id);
 const load = (file) => fetch(file, { cache: 'no-cache' })
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
 let data = null;
+let rendered = false;
 
 function releases(list) {
   const date = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' });
@@ -209,7 +210,8 @@ function labels() {
   t = words[lang];
   document.documentElement.lang = lang;
   byId('share').textContent = t.share;
-  byId('lang').textContent = t.other;
+  document.querySelector('.langbar').dataset.on = lang;
+  for (const b of document.querySelectorAll('.langbar button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
   byId('replay').textContent = t.replay;
   byId('sound').textContent = window.sounds?.on ? t.on : t.off;
   byId('sound').setAttribute('aria-pressed', String(!!window.sounds?.on));
@@ -233,7 +235,10 @@ function render() {
   // Releases go before the last group (social links).
   if (main?.releases?.length) sections.splice(-1, 0, releases(main.releases));
   content.append(...sections);
-  reveal();
+  // Slide the cards in the first time only, not when the language changes.
+  if (rendered) content.querySelectorAll('.reveal').forEach((n) => n.classList.remove('reveal'));
+  else reveal();
+  rendered = true;
 }
 
 // Without main.json the page still works, just without the big card and releases.
@@ -251,11 +256,30 @@ Promise.all([load('links.json'), load('main.json').catch(() => null)])
       el('a', { href: 'https://github.com/B1progame', textContent: 'GitHub' }), '.'));
   });
 
-byId('lang').addEventListener('click', () => {
-  lang = lang === 'de' ? 'en' : 'de';
+// Fade out, swap the texts, fade back in.
+let switching = false;
+async function setLanguage(next) {
+  if (next === lang || switching) return;
+  switching = true;
+  lang = next;
   try { localStorage.setItem('lang', lang); } catch { /* not remembered */ }
+  document.querySelector('.langbar').dataset.on = lang; // the pill starts sliding at once
+  const main = document.querySelector('main');
+  const fade = (from, to) => (still.matches || !main.animate ? null
+    : main.animate([{ opacity: from, filter: `blur(${(1 - from) * 6}px)` }, { opacity: to, filter: `blur(${(1 - to) * 6}px)` }],
+      { duration: 220, easing: 'ease', fill: 'forwards' }));
+  const out = fade(1, 0);
+  await out?.finished.catch(() => {});
   render();
-});
+  const back = fade(0, 1);
+  out?.cancel();
+  await back?.finished.catch(() => {});
+  back?.cancel();
+  switching = false;
+}
+for (const button of document.querySelectorAll('.langbar button')) {
+  button.addEventListener('click', () => setLanguage(button.dataset.lang));
+}
 byId('sound').addEventListener('click', () => { window.sounds?.toggle(); labels(); });
 byId('replay').addEventListener('click', () => {
   // Keep this tap from skipping the animation it starts.

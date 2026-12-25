@@ -25,6 +25,11 @@
 <body>
   <div class="light" aria-hidden="true"></div>
   <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="langbar" role="group" aria-label="Language">
+    <span class="thumbpill" aria-hidden="true"></span>
+    <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    <button type="button" data-lang="de" lang="de" aria-label="Deutsch">DE</button>
+  </div>
   <main>
     <header>
       <div class="portrait"><img id="avatar" src="assets/avatar.jpg" alt="" width="112" height="112" fetchpriority="high"></div>
@@ -33,7 +38,6 @@
       <p id="stats"></p>
       <div class="buttons">
         <button type="button" id="share" class="button">Share this page</button>
-        <button type="button" id="lang" class="button small">Deutsch</button>
         <button type="button" id="sound" class="button small" aria-pressed="false">Sound off</button>
         <button type="button" id="replay" class="button small">Replay intro</button>
       </div>

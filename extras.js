@@ -60,96 +60,140 @@
     setTimeout(() => document.body.classList.remove('pre-intro'), 2500);
   }
 
-  let running = null;
+  const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff']];
+  const ease = 'cubic-bezier(.4, 0, .15, 1)';
+  const spot = (x, y) => `${x}px ${y}px`;
+  let running = null, belowFold = null;
+
+  function makeCursor(n) {
+    const [name, colour] = team[n % team.length];
+    const cursor = make('div', 'cursor');
+    cursor.setAttribute('aria-hidden', 'true');
+    cursor.style.setProperty('--c', colour);
+    cursor.innerHTML = `<svg viewBox="0 0 16 22" width="18" height="24"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg><span>${name}</span>`;
+    document.body.append(cursor);
+    return cursor;
+  }
+
+  // One cursor flies to a part and drags it to its real place. Returns the animations.
+  function drag(cursor, node, { from, to = [0, 0], at, start, approach = 130, time = 340, hidden = true }) {
+    const r = node.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 110);
+    const fly = cursor.animate([{ translate: spot(...at) }, { translate: spot(x + from[0], y + from[1]) }],
+      { delay: start, duration: approach, easing: ease, fill: 'forwards' });
+    const pull = cursor.animate([{ translate: spot(x + from[0], y + from[1]) }, { translate: spot(x + to[0], y + to[1]) }],
+      { delay: start + approach, duration: time, easing: ease, fill: 'forwards' });
+    const part = node.animate([
+      { translate: spot(...from), scale: hidden ? .7 : 1, rotate: `${hidden ? (Math.random() - .5) * 14 : 0}deg`, opacity: hidden ? 0 : 1 },
+      { translate: spot(...from), scale: 1.05, opacity: 1, offset: .12 },
+      { translate: spot(...to), scale: 1, rotate: '0deg', opacity: 1 },
+    ], { delay: start + approach, duration: time, easing: ease, fill: hidden ? 'both' : 'forwards' });
+    return { list: [fly, pull, part], end: [x + to[0], y + to[1]], done: start + approach + time };
+  }
+
+  const scatter = (rect) => {
+    const reach = rect.width > 300 ? .35 : .6;
+    return [(Math.random() - .5) * innerWidth * reach, (Math.random() - .35) * innerHeight * reach * .7];
+  };
+
+  /* Parts further down wait, and a cursor brings each one in when you scroll to it. */
+  let count = 0;
+  function waitFor(parts) {
+    belowFold?.disconnect();
+    belowFold = new IntersectionObserver((entries) => {
+      entries.filter((e) => e.isIntersecting).forEach((entry, i) => {
+        const node = entry.target;
+        belowFold.unobserve(node);
+        const cursor = makeCursor(count++);
+        const rect = node.getBoundingClientRect();
+        const at = [count % 2 ? -40 : innerWidth + 40, rect.top + Math.random() * 120];
+        const move = drag(cursor, node, { from: scatter(rect), at, start: i * 110, approach: 220, time: 460 });
+        node.classList.remove('waiting');
+        const fade = cursor.animate([{ opacity: 1 }, { opacity: 0 }], { delay: move.done, duration: 250, fill: 'forwards' });
+        fade.finished.then(() => { move.list.forEach((a) => a.cancel()); cursor.remove(); }).catch(() => {});
+        sounds.click();
+      });
+    });
+    parts.forEach((node) => { node.classList.add('waiting'); belowFold.observe(node); });
+  }
 
   function buildIntro() {
     if (running) return;
     store('sessionStorage', 'intro', '1');
     scrollTo(0, 0);
     const body = document.body;
+    belowFold?.disconnect();
+    document.querySelectorAll('.waiting').forEach((n) => n.classList.remove('waiting'));
+    document.querySelectorAll('.reveal').forEach((n) => n.classList.remove('reveal'));
     body.classList.add('building');
     body.classList.remove('pre-intro');
-    document.querySelectorAll('.reveal').forEach((n) => n.classList.remove('reveal'));
+
+    // Every part of the page, outer parts before the things inside them.
+    const all = [...document.querySelectorAll([
+      '.langbar', '.portrait', '#name', '#handle', '#bio', '#stats', 'header .buttons .button',
+      '#content h2:not(.featured h2)', '#content .card', '.featured .now', '.featured .top > *', '.featured .slides',
+      '.featured > p:not(.now)', '.featured .actions > *', '#content .thumb', '#content .label > *', '.releases a',
+    ].join(','))].filter((n) => n.getBoundingClientRect().width);
+    const visible = all.filter((n) => n.getBoundingClientRect().top < innerHeight - 8);
+    waitFor(all.filter((n) => !visible.includes(n) && n.matches('#content h2, #content .card')));
 
     const animations = [], nodes = [], timers = [];
-    const animate = (node, frames, options) => animations.push(node.animate(frames, { fill: 'both', ...options }));
-    const add = (node) => { body.append(node); nodes.push(node); return node; };
+    const add = (node) => { nodes.push(node); return node; };
     const later = (ms, fn) => timers.push(setTimeout(fn, ms));
 
-    // 1. code boot
     const boot = add(make('pre', 'boot'));
     boot.setAttribute('aria-hidden', 'true');
-    ['> npm run benji', '  loading links.json      ok', '  finding main project    ok', '  inviting 3 cursors      ok']
-      .forEach((line, i) => later(i * 170, () => { boot.textContent += `${line}\n`; sounds.click(); }));
-    animate(boot, [{ opacity: 1 }, { opacity: 0, translate: '0 -20px' }], { delay: 900, duration: 300 });
+    body.append(boot);
+    ['> npm run benji', '  loading links.json      ok', '  finding main project    ok', '  inviting 4 cursors      ok']
+      .forEach((line, i) => later(i * 130, () => { boot.textContent += `${line}\n`; sounds.click(); }));
+    animations.push(boot.animate([{ opacity: 1 }, { opacity: 0, translate: '-50% -20px' }], { delay: 700, duration: 260, fill: 'both' }));
 
-    // 2. three cursors drag the parts into place
-    const visible = (n) => n && n.getBoundingClientRect().top < innerHeight;
-    const cards = [...document.querySelectorAll('#content li .card')];
-    const parts = [$('.portrait'), $('#content .featured'), $('h1'), cards[0], $('#bio'), cards[1], $('#content section h2'), $('header .buttons')]
-      .filter(visible);
-    const rects = parts.map((n) => n.getBoundingClientRect());
-    const cursors = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff']].map(([name, colour]) => {
-      const cursor = add(make('div', 'cursor'));
-      cursor.setAttribute('aria-hidden', 'true');
-      cursor.style.setProperty('--c', colour);
-      cursor.innerHTML = `<svg viewBox="0 0 16 22" width="18" height="24"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg><span>${name}</span>`;
-      return { cursor, at: [innerWidth * Math.random(), innerHeight + 40], time: 800 };
-    });
-    // The two first project cards are dropped in each other's place, then swapped back.
-    const swap = cards.slice(0, 2).every((c) => parts.includes(c));
-    const centre = (r) => [r.left + r.width / 2, r.top + Math.min(r.height / 2, 120)];
-    const spot = ([x, y]) => `${x}px ${y}px`;
-    const ease = 'cubic-bezier(.5, 0, .2, 1)';
+    const cursors = team.map((_, i) => ({ cursor: add(makeCursor(i)), at: [innerWidth * (i + .5) / team.length, innerHeight + 40], free: 620 + i * 60 }));
+    const landed = new Map();
+    // The first two project cards are dropped in each other's place, then swapped back.
+    const cards = visible.filter((n) => n.matches('li .card')).slice(0, 2);
+    const gap = (a, b) => {
+      const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+      return [q.left - p.left, q.top - p.top];
+    };
+    const swaps = cards.length === 2 ? [gap(cards[0], cards[1]), gap(cards[1], cards[0])] : [];
 
-    function move(c, to, duration) {
-      animate(c.cursor, [{ translate: spot(c.at) }, { translate: spot(to) }], { delay: c.time, duration, easing: ease, fill: c.time === 800 ? 'both' : 'forwards' });
-      c.at = to;
-      c.time += duration;
+    for (const node of visible) {
+      // Whoever is free first takes the next part, but never before its frame has landed.
+      const c = cursors.reduce((a, b) => (b.free < a.free ? b : a));
+      let after = c.free;
+      for (let up = node.parentElement; up; up = up.parentElement) after = Math.max(after, landed.get(up) || 0);
+      const n = cards.indexOf(node);
+      const move = drag(c.cursor, node, { from: scatter(node.getBoundingClientRect()), to: swaps[n], at: c.at, start: after });
+      animations.push(...move.list);
+      c.at = move.end;
+      c.free = move.done;
+      landed.set(node, move.done);
     }
-    function drag(c, node, rect, from, to, first) {
-      const home = centre(rect);
-      move(c, [home[0] + from[0], home[1] + from[1]], 220);
-      animate(node, [
-        { translate: spot(from), scale: first ? .6 : 1.03, rotate: first ? `${(Math.random() - .5) * 16}deg` : '0deg', opacity: first ? 0 : 1 },
-        { translate: spot(from), scale: 1.05, opacity: 1, offset: .15 },
-        { translate: spot(to), scale: 1, rotate: '0deg', opacity: 1 },
-      ], { delay: c.time, duration: 520, easing: ease, fill: first ? 'both' : 'forwards' });
-      move(c, [home[0] + to[0], home[1] + to[1]], 520);
-    }
-
-    const between = (a, b) => [rects[b].left - rects[a].left, rects[b].top - rects[a].top];
-    parts.forEach((node, i) => {
-      const c = cursors[i % cursors.length];
-      const from = [(Math.random() - .5) * innerWidth * .7, (Math.random() - .3) * innerHeight * .5];
-      let to = [0, 0];
-      const other = swap && node === cards[0] ? parts.indexOf(cards[1]) : swap && node === cards[1] ? parts.indexOf(cards[0]) : -1;
-      if (other >= 0) to = between(i, other);
-      drag(c, node, rects[i], from, to, true);
-    });
-    if (swap) {
-      const start = Math.max(...cursors.map((c) => c.time)) + 120;
-      cards.slice(0, 2).forEach((node, n) => {
-        const i = parts.indexOf(node), other = parts.indexOf(cards[1 - n]);
-        cursors[n].time = start;
-        drag(cursors[n], node, rects[i], between(i, other), [0, 0], false);
+    let end = Math.max(...cursors.map((c) => c.free));
+    if (swaps.length) {
+      cards.forEach((node, n) => {
+        const move = drag(cursors[n].cursor, node, { from: swaps[n], at: cursors[n].at, start: end + 80, time: 420, hidden: false });
+        animations.push(...move.list);
+        cursors[n].at = move.end;
       });
+      end += 80 + 130 + 420;
     }
-    const end = Math.max(...cursors.map((c) => c.time));
-    cursors.forEach((c) => animate(c.cursor, [{ opacity: 1 }, { opacity: 0 }], { delay: end, duration: 350, fill: 'forwards' }));
+    cursors.forEach((c) => animations.push(c.cursor.animate([{ opacity: 1 }, { opacity: 0 }], { delay: end, duration: 300, fill: 'forwards' })));
 
+    const skip = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
     const stop = () => {
       if (!running) return;
       running = null;
       timers.forEach(clearTimeout);
       animations.forEach((a) => a.cancel()); // everything is already at its real place
       nodes.forEach((n) => n.remove());
-      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => removeEventListener(t, stop));
+      skip.forEach((type) => removeEventListener(type, stop));
     };
     running = stop;
-    later(end + 400, stop);
+    later(end + 350, stop);
     // Any tap, key or scroll skips it. The tap still reaches the page.
-    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => addEventListener(t, stop, { passive: true }));
+    skip.forEach((type) => addEventListener(type, stop, { passive: true }));
   }
 
   document.addEventListener('built', () => { if (wanted()) buildIntro(); else document.body.classList.remove('pre-intro'); }, { once: true });
