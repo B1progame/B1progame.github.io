@@ -8,6 +8,25 @@ const icons = {
   link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
 };
 
+// Page texts in English and German. Project texts come from links.json (text_de, about_de).
+const words = {
+  en: { now: 'What I am working on now', look: 'Look inside', site: 'Website', windows: 'Download for Windows',
+    download: 'Download', downloads: 'See downloads', close: 'Close', more: 'Swipe or scroll sideways for more pictures',
+    changes: (n) => `${n} changes in the last 30 days`, releases: 'Newest releases', share: 'Share this page',
+    copied: 'Link copied', copy: 'Copy this link:', other: 'Deutsch', on: 'Sound on', off: 'Sound off', replay: 'Replay intro',
+    stats: (p, c) => `${p} projects, ${c} changes this month` },
+  de: { now: 'Daran arbeite ich gerade', look: 'Ansehen', site: 'Webseite', windows: 'Für Windows laden',
+    download: 'Download', downloads: 'Zu den Downloads', close: 'Schließen', more: 'Wischen oder seitlich scrollen für mehr Bilder',
+    changes: (n) => `${n} Änderungen in den letzten 30 Tagen`, releases: 'Neueste Versionen', share: 'Seite teilen',
+    copied: 'Link kopiert', copy: 'Diesen Link kopieren:', other: 'English', on: 'Ton an', off: 'Ton aus', replay: 'Intro nochmal',
+    stats: (p, c) => `${p} Projekte, ${c} Änderungen in diesem Monat` },
+};
+let lang = 'en';
+try { lang = localStorage.getItem('lang') || (navigator.language.startsWith('de') ? 'de' : 'en'); } catch { /* keep English */ }
+let t = words[lang];
+const local = (item, key) => (lang === 'de' && item[`${key}_de`]) || item[key];
+const rounded = (n) => (n >= 100 ? `${Math.floor(n / 100) * 100}+` : n);
+
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const onWindows = /Windows/.test(navigator.userAgent);
 
@@ -41,11 +60,11 @@ function open(link) {
   const actions = el('div', { className: 'actions' });
   const add = (text, href) => actions.append(el('a', {
     className: actions.children.length ? 'button' : 'button primary', href, textContent: text }));
-  if (link.releases) add(onWindows ? 'Download' : 'See downloads', link.releases);
-  if (link.website) add('Website', link.website);
+  if (link.releases) add(onWindows ? t.download : t.downloads, link.releases);
+  if (link.website) add(t.site, link.website);
   add('GitHub', link.url);
 
-  const close = el('button', { type: 'button', className: 'close', textContent: 'Close' });
+  const close = el('button', { type: 'button', className: 'close', textContent: t.close });
   close.addEventListener('click', () => sheet.close());
 
   const body = el('div', { className: 'sheet-body' },
@@ -53,9 +72,9 @@ function open(link) {
   if (link.shots) {
     body.append(el('div', { className: 'gallery', tabIndex: 0 },
       ...link.shots.map((src, i) => picture(src, `${link.title} screenshot ${i + 1}`))));
-    if (link.shots.length > 1) body.append(el('p', { className: 'hint', textContent: 'Swipe or scroll sideways for more pictures' }));
+    if (link.shots.length > 1) body.append(el('p', { className: 'hint', textContent: t.more }));
   }
-  body.append(el('p', { textContent: link.about || link.text }), actions);
+  body.append(el('p', { textContent: local(link, 'about') || local(link, 'text') }), actions);
   colour(sheet, link);
   sheet.replaceChildren(body);
   sheet.showModal();
@@ -97,26 +116,25 @@ function featured(link, main) {
   const download = onWindows && main.download;
   const actions = el('div', { className: 'actions' },
     download
-      ? el('a', { className: 'button primary', href: download, textContent: 'Download for Windows' })
-      : opens(el('a', { className: 'button primary', href: link.url, textContent: 'Look inside' }), link));
-  if (main.website) actions.append(el('a', { className: 'button', href: main.website, textContent: 'Website' }));
-  else if (download) actions.append(opens(el('a', { className: 'button', href: link.url, textContent: 'Look inside' }), link));
-  const count = main.commits >= 100 ? `${Math.floor(main.commits / 100) * 100}+` : main.commits;
+      ? el('a', { className: 'button primary', href: download, textContent: t.windows })
+      : opens(el('a', { className: 'button primary', href: link.url, textContent: t.look }), link));
+  if (main.website) actions.append(el('a', { className: 'button', href: main.website, textContent: t.site }));
+  else if (download) actions.append(opens(el('a', { className: 'button', href: link.url, textContent: t.look }), link));
 
   const box = el('section', { className: 'card featured reveal' },
-    el('p', { className: 'now', textContent: 'What I am working on now' }),
+    el('p', { className: 'now', textContent: t.now }),
     el('div', { className: 'top' }, icon(link), el('h2', { textContent: link.title })));
   if (link.shots) box.append(slideshow(link.shots));
   box.append(
-    el('p', { textContent: link.text }),
-    el('p', { className: 'count', textContent: `${count} changes in the last 30 days` }),
+    el('p', { textContent: local(link, 'text') }),
+    el('p', { className: 'count', textContent: t.changes(rounded(main.commits)) }),
     actions);
   return colour(box, link);
 }
 
 function card(link) {
   const label = el('span', { className: 'label' }, icon(link),
-    el('span', {}, el('strong', { textContent: link.title }), el('small', { textContent: link.text })));
+    el('span', {}, el('strong', { textContent: link.title }), el('small', { textContent: local(link, 'text') })));
   const anchor = el('a', { className: 'card reveal', href: link.url }, label);
   if (link.shots) {
     anchor.classList.add('pictured');
@@ -133,7 +151,7 @@ function card(link) {
 function group(g) {
   const links = g.links.filter((l) => l.url); // an empty url hides the entry
   if (!links.length) return '';
-  return el('section', {}, el('h2', { className: 'reveal', textContent: g.title }), el('ul', {}, ...links.map(card)));
+  return el('section', {}, el('h2', { className: 'reveal', textContent: local(g, 'title') }), el('ul', {}, ...links.map(card)));
 }
 
 /* ---------- motion ---------- */
@@ -174,39 +192,88 @@ intro(document.getElementById('name').textContent);
 
 /* ---------- content ---------- */
 const content = document.getElementById('content');
+const byId = (id) => document.getElementById(id);
 const load = (file) => fetch(file, { cache: 'no-cache' })
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+let data = null;
 
-// Without main.json the page still works, just without the big card.
+function releases(list) {
+  const date = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' });
+  return el('section', {}, el('h2', { className: 'reveal', textContent: t.releases }),
+    el('div', { className: 'card releases reveal' }, ...list.map((r) => el('a', { href: r.url },
+      el('strong', { textContent: r.title }), el('span', { textContent: r.version }),
+      el('time', { dateTime: r.date, textContent: date.format(new Date(r.date)) })))));
+}
+
+function labels() {
+  t = words[lang];
+  document.documentElement.lang = lang;
+  byId('share').textContent = t.share;
+  byId('lang').textContent = t.other;
+  byId('replay').textContent = t.replay;
+  byId('sound').textContent = window.sounds?.on ? t.on : t.off;
+  byId('sound').setAttribute('aria-pressed', String(!!window.sounds?.on));
+}
+
+function render() {
+  labels();
+  if (!data) return;
+  const [{ profile, groups }, main] = data;
+  byId('handle').textContent = profile.handle;
+  byId('bio').textContent = local(profile, 'bio');
+  const avatar = byId('avatar');
+  if (avatar.getAttribute('src') !== profile.avatar) avatar.src = profile.avatar;
+  const projects = groups.flatMap((g) => g.links).filter((l) => l.about);
+  byId('stats').textContent = main?.total ? t.stats(projects.length, rounded(main.total)) : '';
+  content.replaceChildren();
+  const top = main && groups.flatMap((g) => g.links).find((l) => l.url === main.url);
+  if (top) content.append(featured(top, main));
+  const rest = groups.map((g) => ({ ...g, links: g.links.filter((l) => l !== top) }));
+  const sections = rest.map(group).filter(Boolean);
+  // Releases go before the last group (social links).
+  if (main?.releases?.length) sections.splice(-1, 0, releases(main.releases));
+  content.append(...sections);
+  reveal();
+}
+
+// Without main.json the page still works, just without the big card and releases.
 Promise.all([load('links.json'), load('main.json').catch(() => null)])
-  .then(([{ profile, groups }, main]) => {
-    if (profile.name !== document.getElementById('name').textContent) intro(profile.name);
-    for (const key of ['handle', 'bio']) document.getElementById(key).textContent = profile[key];
-    const avatar = document.getElementById('avatar');
-    if (avatar.getAttribute('src') !== profile.avatar) avatar.src = profile.avatar;
-    const top = main && groups.flatMap((g) => g.links).find((l) => l.url === main.url);
-    if (top) content.append(featured(top, main));
-    const rest = groups.map((g) => ({ ...g, links: g.links.filter((l) => l !== top) }));
-    content.append(...rest.map(group).filter(Boolean));
-    reveal();
+  .then((result) => {
+    data = result;
+    const name = result[0].profile.name;
+    if (name !== byId('name').getAttribute('aria-label') && !still.matches) intro(name);
+    render();
+    document.dispatchEvent(new Event('built'));
   })
   .catch(() => {
+    document.body.classList.remove('pre-intro');
     content.append(el('p', { className: 'note' }, 'The links did not load. They are all on ',
       el('a', { href: 'https://github.com/B1progame', textContent: 'GitHub' }), '.'));
   });
 
-document.getElementById('share').addEventListener('click', async () => {
-  const status = document.getElementById('status');
-  const data = { title: document.title, url: location.href };
+byId('lang').addEventListener('click', () => {
+  lang = lang === 'de' ? 'en' : 'de';
+  try { localStorage.setItem('lang', lang); } catch { /* not remembered */ }
+  render();
+});
+byId('sound').addEventListener('click', () => { window.sounds?.toggle(); labels(); });
+byId('replay').addEventListener('click', () => {
+  // Keep this tap from skipping the animation it starts.
+  setTimeout(() => document.dispatchEvent(new Event('replay')), 60);
+});
+
+byId('share').addEventListener('click', async () => {
+  const status = byId('status');
+  const shared = { title: document.title, url: location.href };
   status.textContent = '';
   try {
-    if (navigator.share) await navigator.share(data);
+    if (navigator.share) await navigator.share(shared);
     else {
-      await navigator.clipboard.writeText(data.url);
-      status.textContent = 'Link copied';
+      await navigator.clipboard.writeText(shared.url);
+      status.textContent = t.copied;
     }
   } catch (error) {
-    if (error.name !== 'AbortError') status.textContent = `Copy this link: ${data.url}`;
+    if (error.name !== 'AbortError') status.textContent = `${t.copy} ${shared.url}`;
   }
 });
 

@@ -18,6 +18,7 @@
   <link rel="preload" href="links.json" as="fetch" crossorigin>
   <link rel="preload" href="main.json" as="fetch" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script src="extras.js" defer></script>
   <script src="app.js" defer></script>
   <script src="background.js" defer></script>
 </head>
@@ -28,8 +29,14 @@
     <header>
       <div class="portrait"><img id="avatar" src="assets/avatar.jpg" alt="" width="112" height="112" fetchpriority="high"></div>
       <h1><span id="name">Benji</span> <span class="handle" id="handle">B1progame</span></h1>
-      <p id="bio">I make apps, tools and game mods. Mostly for gamers, all made by me.</p>
-      <button type="button" id="share" class="button">Share this page</button>
+      <p id="bio">I make apps, tools and game mods, mostly for gamers. When I cannot find a good tool, I build it myself.</p>
+      <p id="stats"></p>
+      <div class="buttons">
+        <button type="button" id="share" class="button">Share this page</button>
+        <button type="button" id="lang" class="button small">Deutsch</button>
+        <button type="button" id="sound" class="button small" aria-pressed="false">Sound off</button>
+        <button type="button" id="replay" class="button small">Replay intro</button>
+      </div>
       <p id="status" role="status"></p>
     </header>
 

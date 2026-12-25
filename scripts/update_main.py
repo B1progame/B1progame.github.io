@@ -34,30 +34,42 @@ def commits_since(repo, since):
     return total
 
 
-def main():
-    links = json.loads((ROOT / "links.json").read_text(encoding="utf-8"))
-    since = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    counts = {}
-    for group in links["groups"]:
-        for link in group["links"]:
-            match = REPO_URL.match(link["url"])
-            if match:
-                repo = "/".join(match.groups())
-                counts[link["url"]] = (commits_since(repo, since), repo)
-
-    url, (commits, repo) = max(counts.items(), key=lambda item: item[1][0])
-    info = get(f"repos/{repo}")
-    download = ""
+def latest_release(repo):
     try:
-        for asset in get(f"repos/{repo}/releases/latest")["assets"]:
-            if asset["name"].lower().endswith(".exe"):
-                download = asset["browser_download_url"]
-                break
+        return get(f"repos/{repo}/releases/latest")
     except urllib.error.HTTPError as error:
         if error.code != 404:  # 404 means there is no release yet
             raise
+        return None
 
-    result = {"url": url, "commits": commits, "download": download, "website": info.get("homepage") or ""}
+
+def main():
+    links = json.loads((ROOT / "links.json").read_text(encoding="utf-8"))
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    counts, releases = {}, []
+    for group in links["groups"]:
+        for link in group["links"]:
+            match = REPO_URL.match(link["url"])
+            if not match:
+                continue
+            repo = "/".join(match.groups())
+            release = latest_release(repo)
+            counts[link["url"]] = (commits_since(repo, since), repo, release)
+            if release:
+                releases.append({"title": link["title"], "version": release["tag_name"],
+                                 "date": release["published_at"], "url": release["html_url"]})
+
+    url, (commits, repo, release) = max(counts.items(), key=lambda item: item[1][0])
+    download = next((a["browser_download_url"] for a in (release or {}).get("assets", [])
+                     if a["name"].lower().endswith(".exe")), "")
+    result = {
+        "url": url,
+        "commits": commits,
+        "download": download,
+        "website": get(f"repos/{repo}").get("homepage") or "",
+        "total": sum(item[0] for item in counts.values()),
+        "releases": sorted(releases, key=lambda r: r["date"], reverse=True)[:4],
+    }
     (ROOT / "main.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(result)
 

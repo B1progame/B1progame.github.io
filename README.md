@@ -3,6 +3,7 @@
 All links and texts are in `links.json`. Add an entry to a group and save.
 
 - An entry with an empty `"url"` is hidden. Paste an address to show it.
+- German texts: `bio_de`, `title_de`, `text_de`, `about_de`. Start animation: add `?intro` to the address to see it again.
 - Icons: aim, code, camera, note, play, link. A project can use its own `logo` instead.
 - `color`, `about`, `shots`, `releases` and `website` fill the window that opens on a tap.
 - The big card picks itself: the listed project with the most commits in the last 30 days.

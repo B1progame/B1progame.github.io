@@ -2,8 +2,9 @@
   "profile": {
     "name": "Benji",
     "handle": "B1progame",
-    "bio": "I make apps, tools and game mods. Mostly for gamers, all made by me.",
-    "avatar": "assets/avatar.jpg"
+    "bio": "I make apps, tools and game mods, mostly for gamers. When I cannot find a good tool, I build it myself.",
+    "avatar": "assets/avatar.jpg",
+    "bio_de": "Ich baue Apps, Tools und Game-Mods, vor allem für Gamer. Wenn ich kein gutes Tool finde, baue ich es selbst."
   },
   "groups": [
     {
@@ -22,7 +23,9 @@
             "assets/shots/ccrosshair-2.webp",
             "assets/shots/ccrosshair-3.webp"
           ],
-          "releases": "https://github.com/B1progame/ccrosshair/releases/latest"
+          "releases": "https://github.com/B1progame/ccrosshair/releases/latest",
+          "text_de": "Kostenloses Fadenkreuz-Overlay für Spiele.",
+          "about_de": "Ein kostenloses Fadenkreuz-Overlay für Spiele. Über 310 Fadenkreuze, auch animierte, KI-Zoom und Spielprofile. Für Windows; Linux und macOS sind experimentell."
         },
         {
           "title": "Obsydyn",
@@ -37,7 +40,9 @@
             "assets/shots/obsydyn-3.webp",
             "assets/shots/obsydyn-1.webp"
           ],
-          "website": "https://b1progame.github.io/Obsydyn/"
+          "website": "https://b1progame.github.io/Obsydyn/",
+          "text_de": "Game-Launcher für den Controller. Beta.",
+          "about_de": "Ein Game-Launcher, den du mit dem Controller bedienst, für Windows und Linux. Er findet deine Spiele aus Steam, Epic, GOG, Ubisoft, Xbox, Emulatoren und Minecraft und zeigt sie auf einem Bildschirm. Beta."
         },
         {
           "title": "Drop-Air",
@@ -51,7 +56,9 @@
             "assets/shots/drop-air-1.webp",
             "assets/shots/drop-air-2.webp"
           ],
-          "releases": "https://github.com/B1progame/drop-air/releases/latest"
+          "releases": "https://github.com/B1progame/drop-air/releases/latest",
+          "text_de": "Dateien und Text im eigenen WLAN teilen.",
+          "about_de": "Teile Dateien und Text zwischen Windows, iPhone und iPad im selben WLAN. Verbinden per QR-Code."
         },
         {
           "title": "Crocport",
@@ -65,7 +72,9 @@
             "assets/shots/crocport-1.webp",
             "assets/shots/crocport-2.webp"
           ],
-          "releases": "https://github.com/B1progame/crocport/releases/latest"
+          "releases": "https://github.com/B1progame/crocport/releases/latest",
+          "text_de": "Dateien von einem Computer zum anderen senden.",
+          "about_de": "Eine Desktop-App für croc. Sende Dateien mit einem kurzen Code von Computer zu Computer, Ende-zu-Ende verschlüsselt."
         },
         {
           "title": "LOCALDECK",
@@ -75,9 +84,12 @@
           "color": "#ffb057",
           "about": "A private offline library for learning, games, tools and HTML projects.",
           "logo": "assets/logos/localdeck.webp",
-          "website": "https://b1progame.github.io/LOCALDECK/"
+          "website": "https://b1progame.github.io/LOCALDECK/",
+          "text_de": "Private Offline-Bibliothek für Spiele, Tools und Lernen.",
+          "about_de": "Eine private Offline-Bibliothek für Lernen, Spiele, Tools und HTML-Projekte."
         }
-      ]
+      ],
+      "title_de": "Apps und Tools"
     },
     {
       "title": "Games and mods",
@@ -95,7 +107,9 @@
             "assets/shots/vtol-2.webp",
             "assets/shots/vtol-3.webp"
           ],
-          "releases": "https://github.com/B1progame/vtol-launcher/releases/latest"
+          "releases": "https://github.com/B1progame/vtol-launcher/releases/latest",
+          "text_de": "Inoffizieller Launcher für den VTOL VR Mod Loader.",
+          "about_de": "Ein inoffizieller Launcher für den VTOL VR Mod Loader unter Windows. Mods und Profile verwalten und Servern beitreten."
         },
         {
           "title": "MusicXCST",
@@ -109,9 +123,12 @@
             "assets/shots/musicxcst-1.webp",
             "assets/shots/musicxcst-2.webp",
             "assets/shots/musicxcst-3.webp"
-          ]
+          ],
+          "text_de": "Minecraft-Mod für eigene Musik-CDs.",
+          "about_de": "Eine Minecraft-Mod für eigene Schallplatten. Lege ein Lied auf eine Platte und spiele es im Plattenspieler ab."
         }
-      ]
+      ],
+      "title_de": "Spiele und Mods"
     },
     {
       "title": "Social",
@@ -120,7 +137,8 @@
           "title": "GitHub",
           "text": "All my public projects.",
           "icon": "code",
-          "url": "https://github.com/B1progame"
+          "url": "https://github.com/B1progame",
+          "text_de": "Alle meine öffentlichen Projekte."
         },
         {
           "title": "Instagram",
@@ -140,7 +158,8 @@
           "icon": "play",
           "url": ""
         }
-      ]
+      ],
+      "title_de": "Social"
     }
   ]
 }
