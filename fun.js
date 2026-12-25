@@ -84,24 +84,34 @@
     .map((node) => ({ node, r: node.getBoundingClientRect() }))
     .filter(({ r }) => r.width && r.bottom > 0 && r.top < innerHeight);
 
-  // Let go: everything flies up, the page shoots to the top, it all falls down, the cursors tidy up.
+  // Scroll up with a soft start and end, so nothing jumps.
+  const glideTop = (duration) => new Promise((done) => {
+    const from = scrollY, started = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - started) / duration);
+      scrollTo(0, from * (t < .5 ? 1 - 4 * t ** 3 : 4 * (1 - t) ** 3));
+      if (t < 1) requestAnimationFrame(step);
+      else done();
+    };
+    requestAnimationFrame(step);
+    setTimeout(() => { scrollTo(0, 0); done(); }, duration + 500); // frames stop in a hidden tab
+  });
+
+  // Let go: the page shoots to the top, everything there flies up and falls, the cursors tidy up.
   async function launch() {
     launching = true;
     document.dispatchEvent(new Event('redraw')); // finish the start animation if it still runs
-    const thrown = loose().map(({ node, r }) => {
-      node.classList.remove('reveal');
-      return node.animate([{ translate: '0 0' }, { translate: `${(Math.random() - .5) * 160}px ${-r.bottom - 80}px`, rotate: `${(Math.random() - .5) * 60}deg` }],
-        { duration: 300 + Math.random() * 150, easing: 'cubic-bezier(.3, 0, .8, .5)', fill: 'forwards' });
-    });
     band?.remove();
     band = null;
     raw = part = 0;
     window.sounds?.play('open');
+    const rest = main.style.translate || '0 0';
     main.style.translate = '';
-    await wait(420);
-    scrollTo(0, 0);
-    thrown.forEach((a) => a.cancel());
+    main.animate([{ translate: rest }, { translate: '0 0' }], { duration: 250, easing: 'ease-out' });
+    await glideTop(700);
+    document.body.classList.add('rescuing');
     await rescue();
+    document.body.classList.remove('rescuing');
     lastLaunch = performance.now();
     launching = false;
   }
@@ -116,10 +126,10 @@
     };
     const parts = loose().map(({ node, r }) => {
       node.classList.remove('reveal');
-      // Each part lands at the bottom of the screen, still peeking out.
-      const dx = (Math.random() - .5) * 50;
-      const dy = Math.max(0, innerHeight - r.top - Math.min(r.height, 40 + Math.random() * 60));
-      const turn = (Math.random() - .5) * (r.width > 300 ? 10 : 40);
+      // It falls right out of the screen, so nothing piles up on top of anything else.
+      const dx = (Math.random() - .5) * 16;
+      const dy = innerHeight - r.top + 60;
+      const turn = (Math.random() - .5) * (r.width > 300 ? 4 : 8);
       return { node, r, dx, dy, down: { translate: `${dx}px ${dy}px`, rotate: `${turn}deg` }, up: { translate: '0px 0px', rotate: '0deg' } };
     });
     const stop = () => {
@@ -134,20 +144,16 @@
     addEventListener('resize', resized);
     endRescue = stop;
 
-    // Flying in from below, over the top of the arc, down to the floor, one bounce.
-    await Promise.all(parts.map((p) => {
-      const top = -p.r.top * (.3 + Math.random() * .6);
-      return anim(p.node, [
-        { translate: `0px ${innerHeight - p.r.top + 60}px`, rotate: '0deg', easing: 'cubic-bezier(.2, .7, .5, 1)' },
-        { translate: `${p.dx / 2}px ${top}px`, rotate: `${(Math.random() - .5) * 50}deg`, offset: .42, easing: 'cubic-bezier(.5, 0, .9, .6)' },
-        { ...p.down, offset: .82, easing: 'ease-out' },
-        { translate: `${p.dx}px ${p.dy - 24}px`, rotate: p.down.rotate, offset: .91, easing: 'ease-in' },
-        p.down,
-      ], { duration: 1500 + Math.random() * 350 });
-    }));
+    // Everything is flung up together, then gravity takes it.
+    const toss = innerHeight * .2;
+    await Promise.all(parts.map((p) => anim(p.node, [
+      { ...p.up, easing: 'cubic-bezier(.2, .7, .4, 1)' },
+      { translate: `${p.dx / 2}px ${-toss}px`, rotate: p.down.rotate, offset: .36, easing: 'cubic-bezier(.55, 0, .9, .55)' },
+      p.down,
+    ], { duration: 1150 })));
     if (dead) return;
     window.sounds?.play('drop', 14);
-    await wait(500);
+    await wait(250);
 
     const queue = [...parts];
     let slip = parts[Math.floor(Math.random() * parts.length)]; // one gets dropped once
@@ -167,20 +173,22 @@
       };
       for (let p; !dead && (p = queue.shift());) {
         const x = p.r.left + scrollX + p.r.width / 2, y = p.r.top + scrollY + Math.min(p.r.height / 2, 60);
-        await fly(x + p.dx, y + p.dy, 500);
+        const edge = scrollY + innerHeight - 30;
+        await fly(x + p.dx, edge, 450);
         if (dead) return;
         window.sounds?.play('click');
         if (p === slip) {
           slip = null;
-          const half = { translate: `${p.dx / 2}px ${p.dy * .45}px`, rotate: '-6deg' };
-          await Promise.all([anim(p.node, [p.down, half], { duration: 450 }), fly(x + p.dx / 2, y + p.dy * .45, 450)]);
+          const drop = Math.min(p.dy * .45, innerHeight * .4);
+          const half = { translate: `${p.dx / 2}px ${drop}px`, rotate: '-6deg' };
+          await Promise.all([anim(p.node, [p.down, half], { duration: 550 }), fly(x + p.dx / 2, y + drop, 550)]);
           if (dead) return;
           window.sounds?.play('wrong');
           const bubble = make('build-extra say bad', german() ? 'Hoppla!' : 'Oops!');
           cursors.push(bubble);
-          Object.assign(bubble.style, { left: `${Math.min(x + 30, max - 80)}px`, top: `${y + p.dy * .45 - 30}px` });
+          Object.assign(bubble.style, { left: `${Math.min(x + 30, max - 80)}px`, top: `${y + drop - 30}px` });
           await anim(p.node, [half, p.down], { duration: 420, easing: 'cubic-bezier(.5, 0, .9, .6)' });
-          await fly(x + p.dx, y + p.dy, 400);
+          await fly(x + p.dx, edge, 400);
           bubble.remove();
           if (dead) return;
         }

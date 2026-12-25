@@ -28,17 +28,17 @@
     box.classList.toggle('corner', wide.matches);
     if (!wide.matches) { box.style.cssText = ''; return true; }
     const last = document.querySelector('header .buttons').getBoundingClientRect();
-    const height = Math.min(230, innerHeight - last.bottom - 24);
+    const height = Math.min(135, innerHeight - last.bottom - 24);
     box.style.height = `${height}px`;
-    box.style.width = `${Math.min(320, height * 1.4)}px`;
-    box.hidden = height < 100;
+    box.style.width = `${height * 1.3}px`;
+    box.hidden = height < 80;
     return !box.hidden;
   }
 
   const cursors = [['Design', '#ff6fae'], ['Code', '#ff9d66']].map(([name, colour]) => {
     const node = Object.assign(document.createElement('div'), { className: 'mini' });
     node.style.setProperty('--c', colour);
-    node.innerHTML = `<svg viewBox="0 0 16 22" width="14" height="19"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg><span>${name}</span>`;
+    node.innerHTML = `<svg viewBox="0 0 16 22" width="10" height="14"><path d="M1 1v17l4.500-4 3 7 3.500-1.500-3-6.500h6z"/></svg><span>${name}</span>`;
     box.append(node);
     return { node, at: null };
   });
