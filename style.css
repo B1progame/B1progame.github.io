@@ -11,7 +11,6 @@
   /* Bright rim on top left and bottom right, like light caught in the glass edge. */
   --rim: inset 1px 1px 0 rgb(255 255 255 / .38), inset -1px -1px 0 rgb(255 255 255 / .16),
          inset 0 0 18px rgb(255 255 255 / .06), 0 10px 30px rgb(0 0 0 / .28);
-  --clear: blur(3px) saturate(1.7);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -109,8 +108,7 @@ li { display: grid; }
   border-radius: 24px;
   background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 24%, transparent), rgb(255 255 255 / .04) 45%, rgb(12 8 30 / .34));
   box-shadow: var(--rim);
-  -webkit-backdrop-filter: var(--clear);
-  backdrop-filter: var(--clear);
+  /* No live blur here: blurring a moving background made the page lag. */
   text-shadow: 0 1px 6px rgb(5 3 16 / .85);
   /* 3D tilt towards the pointer, plus a small lean from the phone's angle. */
   transform: perspective(900px)
@@ -165,10 +163,8 @@ a.card:hover .thumb img { scale: 1.07; }
   color: var(--text);
   background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 30%, rgb(18 14 34 / .9)), rgb(14 11 28 / .93) 55%);
   box-shadow: var(--rim);
-  -webkit-backdrop-filter: blur(24px) saturate(1.7);
-  backdrop-filter: blur(24px) saturate(1.7);
 }
-.sheet::backdrop { background: rgb(5 3 14 / .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.sheet::backdrop { background: rgb(5 3 14 / .78); }
 .sheet[open] { animation: up .35s cubic-bezier(.2, .8, .2, 1); }
 @keyframes up { from { opacity: 0; translate: 0 48px; scale: .97; } }
 .sheet-body { padding: 18px; }
@@ -239,6 +235,6 @@ h2.reveal { transition: opacity .6s, translate .7s; }
   .card { transform: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .card { background: rgb(22 17 42 / .94); -webkit-backdrop-filter: none; backdrop-filter: none !important; }
+  .card { background: rgb(22 17 42 / .94); }
 }
 .gallery { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .35) transparent; }
