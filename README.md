@@ -12,4 +12,6 @@ All links and texts are in `links.json`. Add an entry to a group and save.
 
 Visitors ask api.github.com for fresh numbers and releases (live.js); main.json is the fallback.
 
+Links per video: add `?p=crocport` (the project name) to the address and that project is shown first. Visitors from Instagram or TikTok see the project of your newest video: `python scripts/set_video.py crocport`.
+
 Test locally: `python -m http.server 4178`, then open http://127.0.0.1:4178

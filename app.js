@@ -10,12 +10,12 @@ const icons = {
 
 // Page texts in English and German. Project texts come from links.json (text_de, about_de).
 const words = {
-  en: { now: 'What I am working on now', look: 'Look inside', site: 'Website', windows: 'Download for Windows',
+  en: { video: 'From my video', now: 'What I am working on now', look: 'Look inside', site: 'Website', windows: 'Download for Windows',
     download: 'Download', downloads: 'See downloads', close: 'Close', more: 'Swipe or scroll sideways for more pictures',
     changes: (n) => `${n} changes in the last 30 days`, releases: 'Newest releases', share: 'Share this page',
     copied: 'Link copied', copy: 'Copy this link:', on: 'Sound on', off: 'Sound off', replay: 'Replay intro',
     stats: (p, c) => `${p} projects, ${c} changes this month`, live: 'live from GitHub' },
-  de: { now: 'Daran arbeite ich gerade', look: 'Ansehen', site: 'Webseite', windows: 'Für Windows laden',
+  de: { video: 'Aus meinem Video', now: 'Daran arbeite ich gerade', look: 'Ansehen', site: 'Webseite', windows: 'Für Windows laden',
     download: 'Download', downloads: 'Zu den Downloads', close: 'Schließen', more: 'Wischen oder seitlich scrollen für mehr Bilder',
     changes: (n) => `${n} Änderungen in den letzten 30 Tagen`, releases: 'Neueste Versionen', share: 'Seite teilen',
     copied: 'Link kopiert', copy: 'Diesen Link kopieren:', on: 'Ton an', off: 'Ton aus', replay: 'Intro nochmal',
@@ -112,7 +112,7 @@ function slideshow(shots) {
 }
 
 // The big card: the listed project with the most commits lately (see main.json).
-function featured(link, main) {
+function featured(link, main, heading = t.now) {
   const download = onWindows && main.download;
   const actions = el('div', { className: 'actions' },
     download
@@ -122,13 +122,13 @@ function featured(link, main) {
   else if (download) actions.append(opens(el('a', { className: 'button', href: link.url, textContent: t.look }), link));
 
   const box = el('section', { className: 'card featured reveal' },
-    el('p', { className: 'now', textContent: t.now }),
+    el('p', { className: 'now', textContent: heading }),
     el('div', { className: 'top' }, icon(link), el('h2', { textContent: link.title })));
   if (link.shots) box.append(slideshow(link.shots));
   box.append(
-    el('p', { textContent: local(link, 'text') }),
-    el('p', { className: 'count', textContent: t.changes(rounded(main.commits)) }),
-    actions);
+    el('p', { textContent: local(link, 'text') }));
+  if (main.commits) box.append(el('p', { className: 'count', textContent: t.changes(rounded(main.commits)) }));
+  box.append(actions);
   return colour(box, link);
 }
 
@@ -245,6 +245,16 @@ function update(main) {
   });
 }
 
+// Which project did the visitor come for? A link like ?p=crocport says it. Without one,
+// people coming from Instagram or TikTok get the project of the newest video (links.json).
+const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const fromVideoApp = /Instagram|musical_ly|Bytedance|TikTok/i.test(navigator.userAgent)
+  || /(instagram|tiktok)\.com/.test(document.referrer);
+function videoProject({ groups, latest }) {
+  const name = slug(new URLSearchParams(location.search).get('p') || (fromVideoApp && latest) || '');
+  return name && groups.flatMap((g) => g.links).find((l) => l.about && slug(l.title) === name);
+}
+
 function render() {
   labels();
   if (!data) return;
@@ -257,8 +267,10 @@ function render() {
   byId('stats').textContent = main?.total ? statsText(projects.length, main) : '';
   content.replaceChildren();
   const top = main && groups.flatMap((g) => g.links).find((l) => l.url === main.url);
-  if (top) content.append(featured(top, main));
-  const rest = groups.map((g) => ({ ...g, links: g.links.filter((l) => l !== top) }));
+  const video = videoProject(data[0]);
+  if (video && video !== top) content.append(featured(video, { website: video.website }, t.video));
+  if (top) content.append(featured(top, main, video === top ? t.video : t.now));
+  const rest = groups.map((g) => ({ ...g, links: g.links.filter((l) => l !== top && l !== video) }));
   const sections = rest.map(group).filter(Boolean);
   // Releases go before the last group (social links).
   if (main?.releases?.length) sections.splice(-1, 0, releases(main.releases));
