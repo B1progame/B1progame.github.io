@@ -32,7 +32,7 @@ const sights = [
   ['Chevron', '<path d="m20 42 12-12 12 12M32 14v8"/>'],
   ['Brackets', '<path d="M22 18h-6v28h6M42 18h6v28h-6M30 32h4"/>'],
 ];
-const colours = ['#67d4ae', '#ffc846', '#ff7a90', '#8fb4ff'];
+const colours = ['#ff9d66', '#ff6fae', '#b48cff', '#7fb0ff'];
 
 function range() {
   let at = 0;
