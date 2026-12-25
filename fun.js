@@ -17,6 +17,9 @@
   const atBottom = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 3 && scrollY > 200;
   const ready = () => !still.matches && !launching && !busy() && performance.now() - lastLaunch > 3000;
   const ARMED = .82;
+  // A fast scroll that only just arrived at the bottom is not a pull yet.
+  let arrived = 0, lastWheel = 0;
+  addEventListener('scroll', () => { if (!atBottom()) arrived = 0; else arrived ||= performance.now(); }, { passive: true });
 
   // The further you pull, the less it gives: it gets harder and harder.
   function stretch(amount) {
@@ -51,6 +54,9 @@
   addEventListener('wheel', (e) => {
     if (!ready() || e.ctrlKey) return;
     if (e.deltaY < 0 || !atBottom()) return relax();
+    const now = performance.now(), rolling = now - lastWheel < 180;
+    lastWheel = now;
+    if (!raw && (rolling || now - arrived < 250)) return;
     stretch(raw + Math.min(e.deltaY, 120));
     // Letting go of a mouse wheel or touchpad means: no more scrolling for a moment.
     clearTimeout(releaseTimer);
@@ -115,6 +121,12 @@
     lastLaunch = performance.now();
     launching = false;
   }
+
+  // While it flies and falls, scrolling would drag the page away under it.
+  const hold = (e) => { if (launching && !e.ctrlKey) e.preventDefault(); };
+  addEventListener('wheel', hold, { passive: false });
+  addEventListener('touchmove', hold, { passive: false });
+  addEventListener('keydown', (e) => { if (launching && /^(Arrow|Page|Home|End| )/.test(e.key)) e.preventDefault(); });
 
   async function rescue() {
     const running = [], cursors = [];
