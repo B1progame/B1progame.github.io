@@ -1,27 +1,65 @@
+![Benji / B1progame: apps, tools and game mods](assets/preview.png)
+
 # B1progame link page
 
-All links and texts are in `links.json`. Add an entry to a group and save.
+One link to everything I make: **https://b1progame.github.io**
 
-- An entry with an empty `"url"` is hidden. Paste an address to show it.
-- German texts: `bio_de`, `title_de`, `text_de`, `about_de`. Start animation: add `?intro` to the address to see it again.
-- Icons: aim, code, camera, note, play, link. A project can use its own `logo` instead.
-- `color`, `about`, `shots`, `releases` and `website` fill the window that opens on a tap.
-- The big card picks itself: the listed project with the most commits in the last 30 days.
-  GitHub updates `main.json` once a day. By hand: `python scripts/update_main.py`.
-- Name and sentence in `index.html` should match `links.json` (link previews read the HTML).
+Apps, tools and game mods on one page, built in plain HTML, CSS and JavaScript. No framework, no
+build step, no trackers, no cookies.
 
-Visitors ask api.github.com for fresh numbers and releases (live.js); main.json is the fallback.
+[Website](https://b1progame.github.io) · [GitHub](https://github.com/B1progame) · [Instagram](https://www.instagram.com/b1progame_code/)
 
-Links per video: add `?p=crocport` (the project name) to the address and that project is shown first. Visitors from Instagram or TikTok see the project of your newest video: `python scripts/set_video.py crocport`.
+## What the page does
 
-Language logos in `assets/languages` come from [Devicon](https://github.com/devicons/devicon) (MIT); the logos belong to their projects.
+- **Cursors build it.** A team of cursors draws, types and drags every part into place, while one
+  of them repairs the glitching name and logo. "Skip animation" or Escape jumps to the end.
+- **It knows what I work on.** The big card is the project with the most commits in the last 30
+  days. Numbers and releases come from GitHub.
+- **A link for every video.** `?p=crocport` puts that project first.
+- **English and German**, switched at the top.
+- **Extras.** Pull past the bottom of the page for a slingshot. Tap the logo five times.
+- **Calm if you want it.** With "reduce motion" turned on, the start animation does not play.
 
-Test locally: `python -m http.server 4178`, then open http://127.0.0.1:4178
+## Change the content
 
-## Google search
+Everything on the page is in [`links.json`](links.json).
 
-After you change `links.json`, run `python scripts/seo.py`. It updates the plain links and the
-structured data in `index.html`, `llms.txt` (for AI assistants), `sitemap.xml` and `robots.txt`.
+| You want to | Do this |
+|---|---|
+| Add a project | Add an entry to a group |
+| Hide a link | Leave its `url` empty |
+| Add German text | Use `bio_de`, `title_de`, `text_de`, `about_de` |
+| Fill the window that opens on a tap | Set `color`, `about`, `shots`, `releases`, `website` |
+| Pick an icon | `aim`, `code`, `camera`, `note`, `play`, `link`, or your own `logo` picture |
 
-After the page is public: add https://b1progame.github.io in Google Search Console, verify it,
-submit `sitemap.xml` and press "Request indexing".
+The name and first sentence in `index.html` should match `links.json`, because link previews read
+the HTML.
+
+## Commands
+
+```sh
+python scripts/set_video.py crocport   # the newest video is about this project (or: none)
+python scripts/update_main.py          # pick the main project now (GitHub also does it daily)
+python scripts/seo.py                  # run after changing links.json, for search and AI
+```
+
+## Files
+
+| File | What is in it |
+|---|---|
+| `index.html`, `style.css` | The page and its look |
+| `app.js` | Cards, languages, sharing, per-video links |
+| `extras.js` | The cursors, the glitch and the logo easter egg |
+| `fun.js` | The slingshot |
+| `workshop.js` | The drawings in the corner |
+| `background.js` | Stars and the hidden code |
+| `live.js` | Fresh numbers from GitHub |
+| `llms.txt`, `sitemap.xml`, `robots.txt` | For search engines and AI assistants |
+
+## License
+
+All rights reserved, see [LICENSE](LICENSE). You are welcome to look and learn, but please do not
+copy the design, the code or the pictures.
+
+The language logos in `assets/languages` come from [Devicon](https://github.com/devicons/devicon)
+(MIT). Logos and game pictures belong to their owners.
