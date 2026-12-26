@@ -21,7 +21,7 @@ Test locally: `python -m http.server 4178`, then open http://127.0.0.1:4178
 ## Google search
 
 After you change `links.json`, run `python scripts/seo.py`. It updates the plain links and the
-structured data in `index.html`, `sitemap.xml` and `robots.txt`.
+structured data in `index.html`, `llms.txt` (for AI assistants), `sitemap.xml` and `robots.txt`.
 
 After the page is public: add https://b1progame.github.io in Google Search Console, verify it,
 submit `sitemap.xml` and press "Request indexing".

@@ -1,5 +1,5 @@
 """Write what search engines read, from links.json: plain links and structured data in
-index.html, sitemap.xml and robots.txt. Run it after you change links.json."""
+index.html, llms.txt, sitemap.xml and robots.txt. Run it after you change links.json."""
 import json
 import re
 from html import escape
@@ -27,7 +27,7 @@ for title, links in groups:
     plain.append('  </ul></section>')
 plain.append('</div>')
 
-person = {'@type': 'Person', '@id': SITE + '#benji', 'name': profile['name'], 'alternateName': profile['handle'],
+person = {'@type': 'Person', '@id': SITE + '#benji', 'name': profile['name'], 'alternateName': [profile['handle'], 'b1progame_code'],
           'url': SITE, 'image': SITE + profile['avatar'], 'description': profile['bio'], 'sameAs': social,
           'knowsAbout': profile.get('languages', [])}
 graph = {'@context': 'https://schema.org', '@graph': [
@@ -47,9 +47,22 @@ for name, block in (('data', f'<script type="application/ld+json">\n{ld}\n  </sc
         raise SystemExit(f'index.html has no seo:{name} markers')
 (ROOT / 'index.html').write_text(page, encoding='utf-8', newline='\n')
 
+# A plain summary for AI assistants, in the llms.txt format.
+text = [f'# {profile["name"]} ({profile["handle"]})', '', f'> {profile["bio"]}', '',
+        f'{profile["handle"]} is {profile["name"]} on GitHub and b1progame_code on Instagram. '
+        f'Programming languages: {", ".join(profile.get("languages", []))}.']
+for title, links in groups:
+    if not links:
+        continue
+    text += ['', f'## {title}', '']
+    for link in links:
+        site = f' Website: {link["website"]}' if link.get('website') else ''
+        text.append(f'- [{link["title"]}]({link["url"]}): {link.get("about") or link.get("text", "")}{site}')
+(ROOT / 'llms.txt').write_text('\n'.join(text) + '\n', encoding='utf-8', newline='\n')
+
 urls = [SITE] + [p['website'] for p in projects if (p.get('website') or '').startswith(SITE)]
 (ROOT / 'sitemap.xml').write_text(
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + ''.join(f'  <url><loc>{u}</loc></url>\n' for u in urls) + '</urlset>\n', encoding='utf-8', newline='\n')
-(ROOT / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n', encoding='utf-8', newline='\n')
+(ROOT / 'robots.txt').write_text(f'# Everyone may read this page, search engines and AI assistants too.\nUser-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n', encoding='utf-8', newline='\n')
 print(f'{len(projects)} projects, {len(urls)} pages in the sitemap')

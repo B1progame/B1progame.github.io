@@ -1,0 +1,23 @@
+# Benji (B1progame)
+
+> I make apps, tools and game mods, mostly for gamers. When I cannot find a good tool, I build it myself.
+
+B1progame is Benji on GitHub and b1progame_code on Instagram. Programming languages: Rust, Python, TypeScript, JavaScript, Svelte, Java.
+
+## Apps and tools
+
+- [CCrosshair](https://github.com/B1progame/ccrosshair): A free crosshair overlay for games. More than 310 crosshairs, animated ones too, AI zoom and game profiles. For Windows; Linux and macOS are experimental.
+- [Obsydyn](https://github.com/B1progame/Obsydyn): A game launcher you use with a controller, for Windows and Linux. It finds your games from Steam, Epic, GOG, Ubisoft, Xbox, emulators and Minecraft and shows them on one screen. Beta. Website: https://b1progame.github.io/Obsydyn/
+- [Drop-Air](https://github.com/B1progame/drop-air): Share files and text between Windows, iPhone and iPad on the same Wi-Fi. Connect with a QR code.
+- [Crocport](https://github.com/B1progame/crocport): A desktop app for croc. Send files from one computer to another with a short code, encrypted end to end.
+- [LOCALDECK](https://github.com/B1progame/LOCALDECK): A private offline library for learning, games, tools and HTML projects. Website: https://b1progame.github.io/LOCALDECK/
+
+## Games and mods
+
+- [VTOL Launcher](https://github.com/B1progame/vtol-launcher): An unofficial launcher for VTOL VR Mod Loader on Windows. Manage mods and profiles and join servers.
+- [MusicXCST](https://github.com/B1progame/musicXCST): A Minecraft mod for your own music discs. Put a song on a disc and play it in a jukebox.
+
+## Social
+
+- [GitHub](https://github.com/B1progame): All my public projects.
+- [Instagram](https://www.instagram.com/b1progame_code/): @b1progame_code
