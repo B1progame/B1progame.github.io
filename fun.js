@@ -113,13 +113,22 @@
     found.forEach((node) => { node.classList.remove('reveal'); node.style.transition = 'none'; });
     return found.map((node) => {
       const parent = node.parentElement, r = node.getBoundingClientRect(), from = parent.getBoundingClientRect();
-      const dx = r.left - from.left + r.width / 2, dy = r.top - from.top + r.height / 2;
+      // Text elements are as wide as their column; use the words themselves, or others rest on thin air.
+      let seenBox = r;
+      if (node.matches('h1, h2, #bio, #stats')) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const words = range.getBoundingClientRect();
+        if (words.width) seenBox = words;
+      }
+      node.style.transformOrigin = `${seenBox.left - r.left + seenBox.width / 2}px ${seenBox.top - r.top + seenBox.height / 2}px`;
+      const dx = seenBox.left - from.left + seenBox.width / 2, dy = seenBox.top - from.top + seenBox.height / 2;
       // Where the piece belongs right now, in the window.
       const home = () => { const q = parent.getBoundingClientRect(); return { x: q.left + dx, y: q.top + dy }; };
       const start = home();
       // Big pieces shrink while they fly, so they all fit into one pile.
-      const size = Math.min(1, (small ? 140 : 250) / r.width, (small ? 100 : 180) / r.height);
-      return { node, r, home, size, scale: 1, x: start.x, y: Math.max(-500, start.y - lift), vx: 0, vy: 0, a: 0, va: 0 };
+      const size = Math.min(1, (small ? 130 : 210) / seenBox.width, (small ? 90 : 140) / seenBox.height);
+      return { node, r: seenBox, home, size, scale: 1, x: start.x, y: Math.max(-500, start.y - lift), vx: 0, vy: 0, a: 0, va: 0 };
     });
   }
 
@@ -136,8 +145,9 @@
     const floor = innerHeight, wall = document.documentElement.clientWidth;
     for (const p of pieces) {
       p.scale = 1 + (p.size - 1) * Math.min(1, t / .6);
-      p.w = p.r.width * p.scale / 2;
-      p.h = p.r.height * p.scale / 2;
+      const cos = Math.abs(Math.cos(p.a * Math.PI / 180)), sin = Math.abs(Math.sin(p.a * Math.PI / 180));
+      p.w = (p.r.width * cos + p.r.height * sin) * p.scale / 2;
+      p.h = (p.r.width * sin + p.r.height * cos) * p.scale / 2;
       p.vy += GRAVITY * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -154,24 +164,35 @@
     }
     if (t < 1) return; // let them fly apart before they start to collide
     for (let i = 0; i < pieces.length; i++) {
-      for (let j = i + 1; j < pieces.length; j++) {
-        const p = pieces[i], q = pieces[j];
-        const ox = p.w + q.w - Math.abs(p.x - q.x), oy = p.h + q.h - Math.abs(p.y - q.y);
-        if (ox <= 0 || oy <= 0) continue;
-        if (ox < oy) {
-          const push = (p.x < q.x ? -ox : ox) * .3;
-          p.x += push;
-          q.x -= push;
-          [p.vx, q.vx] = [q.vx * .6, p.vx * .6];
-        } else {
-          const [top, low] = p.y < q.y ? [p, q] : [q, p];
-          top.y -= oy * .8;
-          const hit = top.vy - low.vy;
-          if (hit > 0) top.vy = hit > 160 ? low.vy - hit * .3 : low.vy;
-          top.vx *= .97;
-          top.va *= .9;
-        }
-      }
+      for (let j = i + 1; j < pieces.length; j++) bump(pieces[i], pieces[j]);
+    }
+    for (const p of pieces) {
+      p.vx = Math.max(-900, Math.min(900, p.vx));
+      p.vy = Math.max(-2200, Math.min(2200, p.vy));
+      if (p.y > floor - p.h) p.y = floor - p.h;
+    }
+  }
+
+  // Two pieces touch: push them apart and share the speed by their size, never adding energy.
+  function bump(p, q) {
+    const ox = p.w + q.w - Math.abs(p.x - q.x), oy = p.h + q.h - Math.abs(p.y - q.y);
+    if (ox <= 0 || oy <= 0) return;
+    const axis = ox < oy ? 'x' : 'y';
+    const [a, b] = p[axis] < q[axis] ? [p, q] : [q, p]; // a is left of, or above, b
+    const grounded = axis === 'y' && b.y >= innerHeight - b.h - 2; // the floor holds the lower one
+    const ia = 1 / (a.w * a.h), ib = grounded ? 0 : 1 / (b.w * b.h);
+    const push = (axis === 'x' ? ox : oy) * .35 / (ia + ib);
+    a[axis] -= push * ia;
+    b[axis] += push * ib;
+    const v = axis === 'x' ? 'vx' : 'vy';
+    const closing = a[v] - b[v];
+    if (closing <= 0) return; // already moving apart
+    const impulse = (closing > 220 ? 1.3 : 1) * closing / (ia + ib); // a little bounce on hard hits
+    a[v] -= impulse * ia;
+    b[v] += impulse * ib;
+    if (axis === 'y') {
+      a.vx *= .97;
+      a.va *= .92;
     }
   }
 
@@ -208,7 +229,7 @@
       return a.finished.catch(() => {}).then(() => a);
     };
     const pieces = cutLoose(lift);
-    const settle = (p) => { p.node.style.translate = p.node.style.rotate = p.node.style.scale = p.node.style.transition = ''; };
+    const settle = (p) => { p.node.style.translate = p.node.style.rotate = p.node.style.scale = p.node.style.transition = p.node.style.transformOrigin = ''; };
     const stop = () => {
       dead = true;
       endRescue = null;
@@ -225,25 +246,26 @@
     pieces.forEach(fling);
     pieces.forEach(paint);
     glideTop(2200);
-    await new Promise((done) => {
-      let last = performance.now(), t = 0;
-      const give = setTimeout(done, 7000); // frames stop in a hidden tab
-      const frame = (now) => {
-        if (dead) return done();
-        // Fixed small steps, so the physics is the same on fast and slow screens.
-        for (let n = Math.min(6, Math.round((now - last) / (1000 / 120))); n > 0; n--) step(pieces, 1 / 120, t += 1 / 120);
-        last = now;
-        pieces.forEach(paint);
-        if (t < 3.8) return requestAnimationFrame(frame);
-        clearTimeout(give);
-        done();
-      };
-      requestAnimationFrame(frame);
-    });
+    // Gravity stays on until a cursor takes a piece. Lift one, and whatever lay on it drops.
+    let last = performance.now(), t = 0;
+    const advance = (steps) => {
+      const free = pieces.filter((p) => !p.held);
+      while (steps-- > 0) step(free, 1 / 120, t += 1 / 120);
+      free.forEach(paint);
+      return free.length;
+    };
+    const frame = (now) => {
+      if (dead) return;
+      // Fixed small steps, so the physics is the same on fast and slow screens.
+      const steps = Math.min(12, Math.round((now - last) / (1000 / 120)));
+      last = now;
+      if (advance(steps)) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    await wait(4200);
     if (dead) return;
+    if (t < 3) advance(Math.round((5 - t) * 120)); // frames stopped in a hidden tab: finish the fall at once
     scrollTo(0, 0);
-    pieces.forEach(paint);
-    await wait(500);
 
     // The cursors carry everything home, top of the page first.
     const queue = [...pieces].sort((p, q) => p.home().y - q.home().y);
@@ -266,6 +288,7 @@
       for (let p; !dead && (p = queue.shift());) {
         await fly(p.x, p.y, 420);
         if (dead) return;
+        p.held = true;
         window.sounds?.play('click');
         const lying = { translate: p.node.style.translate, rotate: p.node.style.rotate, scale: p.node.style.scale };
         const up = { translate: '0px 0px', rotate: '0deg', scale: '1' };
