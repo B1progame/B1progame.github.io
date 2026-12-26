@@ -121,6 +121,12 @@
         logo.setAttribute('href', picture);
         logo.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
       }
+      // Done: the cursors step aside, so they do not cover the logo or its name.
+      cursors.forEach((cursor, i) => {
+        const aside = spot(96, 8 + i * 30);
+        cursor.node.animate([{ translate: cursor.at }, { translate: aside }], { duration: 450, easing: 'ease-in-out' });
+        cursor.node.style.translate = cursor.at = aside;
+      });
       const name = document.documentElement.lang === 'de' ? de : en;
       for (let i = 1; i <= name.length; i++) {
         label.textContent = name.slice(0, i);
