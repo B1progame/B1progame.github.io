@@ -17,3 +17,11 @@ Links per video: add `?p=crocport` (the project name) to the address and that pr
 Language logos in `assets/languages` come from [Devicon](https://github.com/devicons/devicon) (MIT); the logos belong to their projects.
 
 Test locally: `python -m http.server 4178`, then open http://127.0.0.1:4178
+
+## Google search
+
+After you change `links.json`, run `python scripts/seo.py`. It updates the plain links and the
+structured data in `index.html`, `sitemap.xml` and `robots.txt`.
+
+After the page is public: add https://b1progame.github.io in Google Search Console, verify it,
+submit `sitemap.xml` and press "Request indexing".

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://b1progame.github.io/sitemap.xml

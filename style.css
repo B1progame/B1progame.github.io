@@ -385,3 +385,5 @@ main { position: relative; z-index: 1; }
   #name:hover, #name:hover::before, #name:hover::after, .portrait:hover::after, .portrait:hover > img { animation: none; content: none; }
 }
 #name .letter { display: inline-block; }
+.plain { line-height: 1.7; }
+.plain a { color: inherit; }

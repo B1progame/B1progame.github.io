@@ -3,11 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Benji / B1progame</title>
-  <meta name="description" content="Apps, tools and game mods by B1progame.">
+  <title>Benji (B1progame): apps, tools and game mods</title>
+  <meta name="description" content="Apps, tools and game mods by Benji (B1progame): Obsydyn, CCrosshair, Drop-Air, Crocport, LOCALDECK, VTOL Launcher and MusicXCST.">
+  <link rel="canonical" href="https://b1progame.github.io/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="B1progame">
+  <meta property="og:site_name" content="B1progame">
   <meta name="theme-color" content="#07060f">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Benji / B1progame">
+  <meta property="og:title" content="Benji (B1progame): apps, tools and game mods">
   <meta property="og:description" content="Apps, tools and game mods.">
   <meta property="og:url" content="https://b1progame.github.io/">
   <meta property="og:image" content="https://b1progame.github.io/assets/preview.png">
@@ -17,6 +21,107 @@
   <link rel="icon" href="assets/avatar.jpg">
   <link rel="preload" href="links.json" as="fetch" crossorigin>
   <link rel="preload" href="main.json" as="fetch" crossorigin>
+  <!-- seo:data -->
+  <script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://b1progame.github.io/#site",
+   "url": "https://b1progame.github.io/",
+   "name": "B1progame",
+   "inLanguage": [
+    "en",
+    "de"
+   ]
+  },
+  {
+   "@type": "ProfilePage",
+   "url": "https://b1progame.github.io/",
+   "isPartOf": {
+    "@id": "https://b1progame.github.io/#site"
+   },
+   "mainEntity": {
+    "@type": "Person",
+    "@id": "https://b1progame.github.io/#benji",
+    "name": "Benji",
+    "alternateName": "B1progame",
+    "url": "https://b1progame.github.io/",
+    "image": "https://b1progame.github.io/assets/avatar.jpg",
+    "description": "I make apps, tools and game mods, mostly for gamers. When I cannot find a good tool, I build it myself.",
+    "sameAs": [
+     "https://github.com/B1progame"
+    ],
+    "knowsAbout": [
+     "Rust",
+     "Python",
+     "TypeScript",
+     "JavaScript",
+     "Svelte",
+     "Java"
+    ]
+   }
+  },
+  {
+   "@type": "ItemList",
+   "name": "Projects",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "CCrosshair",
+     "description": "A free crosshair overlay for games. More than 310 crosshairs, animated ones too, AI zoom and game profiles. For Windows; Linux and macOS are experimental.",
+     "url": "https://github.com/B1progame/ccrosshair"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Obsydyn",
+     "description": "A game launcher you use with a controller, for Windows and Linux. It finds your games from Steam, Epic, GOG, Ubisoft, Xbox, emulators and Minecraft and shows them on one screen. Beta.",
+     "url": "https://b1progame.github.io/Obsydyn/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Drop-Air",
+     "description": "Share files and text between Windows, iPhone and iPad on the same Wi-Fi. Connect with a QR code.",
+     "url": "https://github.com/B1progame/drop-air"
+    },
+    {
+     "@type": "ListItem",
+     "position": 4,
+     "name": "Crocport",
+     "description": "A desktop app for croc. Send files from one computer to another with a short code, encrypted end to end.",
+     "url": "https://github.com/B1progame/crocport"
+    },
+    {
+     "@type": "ListItem",
+     "position": 5,
+     "name": "LOCALDECK",
+     "description": "A private offline library for learning, games, tools and HTML projects.",
+     "url": "https://b1progame.github.io/LOCALDECK/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 6,
+     "name": "VTOL Launcher",
+     "description": "An unofficial launcher for VTOL VR Mod Loader on Windows. Manage mods and profiles and join servers.",
+     "url": "https://github.com/B1progame/vtol-launcher"
+    },
+    {
+     "@type": "ListItem",
+     "position": 7,
+     "name": "MusicXCST",
+     "description": "A Minecraft mod for your own music discs. Put a song on a disc and play it in a jukebox.",
+     "url": "https://github.com/B1progame/musicXCST"
+    }
+   ]
+  }
+ ]
+}
+  </script>
+  <!-- /seo:data -->
   <link rel="stylesheet" href="style.css">
   <script src="extras.js" defer></script>
   <script src="live.js" defer></script>
@@ -35,7 +140,7 @@
   </div>
   <main>
     <header>
-      <div class="portrait"><img id="avatar" src="assets/avatar.jpg" alt="" width="112" height="112" fetchpriority="high"></div>
+      <div class="portrait"><img id="avatar" src="assets/avatar.jpg" alt="B1progame logo" width="112" height="112" fetchpriority="high"></div>
       <h1><span id="name">Benji</span> <span class="handle" id="handle">B1progame</span></h1>
       <p id="bio">I make apps, tools and game mods, mostly for gamers. When I cannot find a good tool, I build it myself.</p>
       <p id="stats"></p>
@@ -48,7 +153,26 @@
       <p id="status" role="status"></p>
     </header>
 
-    <div id="content"></div>
+    <div id="content">
+  <!-- seo:links -->
+  <div class="plain">
+  <section><h2>Apps and tools</h2><ul>
+    <li><a href="https://github.com/B1progame/ccrosshair">CCrosshair</a> A free crosshair overlay for games. More than 310 crosshairs, animated ones too, AI zoom and game profiles. For Windows; Linux and macOS are experimental.</li>
+    <li><a href="https://github.com/B1progame/Obsydyn">Obsydyn</a> A game launcher you use with a controller, for Windows and Linux. It finds your games from Steam, Epic, GOG, Ubisoft, Xbox, emulators and Minecraft and shows them on one screen. Beta. <a href="https://b1progame.github.io/Obsydyn/">Obsydyn website</a></li>
+    <li><a href="https://github.com/B1progame/drop-air">Drop-Air</a> Share files and text between Windows, iPhone and iPad on the same Wi-Fi. Connect with a QR code.</li>
+    <li><a href="https://github.com/B1progame/crocport">Crocport</a> A desktop app for croc. Send files from one computer to another with a short code, encrypted end to end.</li>
+    <li><a href="https://github.com/B1progame/LOCALDECK">LOCALDECK</a> A private offline library for learning, games, tools and HTML projects. <a href="https://b1progame.github.io/LOCALDECK/">LOCALDECK website</a></li>
+  </ul></section>
+  <section><h2>Games and mods</h2><ul>
+    <li><a href="https://github.com/B1progame/vtol-launcher">VTOL Launcher</a> An unofficial launcher for VTOL VR Mod Loader on Windows. Manage mods and profiles and join servers.</li>
+    <li><a href="https://github.com/B1progame/musicXCST">MusicXCST</a> A Minecraft mod for your own music discs. Put a song on a disc and play it in a jukebox.</li>
+  </ul></section>
+  <section><h2>Social</h2><ul>
+    <li><a href="https://github.com/B1progame">GitHub</a> All my public projects.</li>
+  </ul></section>
+</div>
+  <!-- /seo:links -->
+    </div>
 
     <noscript><p class="note">All projects are on <a href="https://github.com/B1progame">GitHub</a>.</p></noscript>
   </main>

@@ -64,7 +64,8 @@
      scroll to them. Nothing is really searched or downloaded, it is a show.
      ========================================================================= */
   // Every visit and every refresh builds the page again, starting at the top.
-  const wanted = () => !still.matches && !!document.body.animate && 'ResizeObserver' in window;
+  const robot = /bot|crawl|spider|lighthouse|inspectiontool/i.test(navigator.userAgent);
+  const wanted = () => !robot && !still.matches && !!document.body.animate && 'ResizeObserver' in window;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   // Hide the page until the cursors are ready, but never for long.
   if (wanted()) {
