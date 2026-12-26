@@ -85,7 +85,7 @@
   const ease = 'cubic-bezier(.45, 0, .2, 1)';
   let endRescue = null;
 
-  const PIECES = '.portrait, h1, #bio, #stats, #tags li, header .button, #content h2, #content .card';
+  const PIECES = '.portrait, h1, #bio, #stats, #tags li, #content h2, #content .card';
 
   // Scroll up slowly with a soft start and end.
   function glideTop(duration) {
@@ -163,7 +163,6 @@
       if (p.y > floor - p.h) {
         p.y = floor - p.h;
         p.rest = true;
-        if (p.vy > 350) window.sounds?.play('drop', p.vy / 80);
         p.vy = p.vy > 140 ? -p.vy * .48 : 0;
         p.vx *= .9;
         p.va = p.va * .55 - p.a * 2;
@@ -219,7 +218,6 @@
     band = null;
     const lift = part * 170; // how far the page is stretched right now
     raw = part = 0;
-    window.sounds?.play('open');
     main.style.translate = '';
     document.body.classList.add('rescuing');
     await rescue(lift);
@@ -279,7 +277,7 @@
     const queue = [...pieces].sort((p, q) => p.home().y - q.home().y);
     const seen = queue.filter((p) => p.home().y < innerHeight);
     let slip = seen[Math.floor(Math.random() * seen.length)]; // one gets dropped once
-    const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff'], ['Pixel', '#5fe0b8'], ['Sound', '#ffd166'], ['Bugfix', '#ff8080']];
+    const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff'], ['Pixel', '#5fe0b8'], ['Icons', '#ffd166'], ['Bugfix', '#ff8080']];
     async function worker([name, colour], n) {
       await wait(n * 130);
       if (dead) return;
@@ -297,7 +295,6 @@
         await fly(p.x, p.y, 420);
         if (dead) return;
         p.held = true;
-        window.sounds?.play('click');
         const lying = { translate: p.node.style.translate, rotate: p.node.style.rotate, scale: p.node.style.scale };
         const up = { translate: '0px 0px', rotate: '0deg', scale: '1' };
         const home = p.home();
@@ -306,7 +303,6 @@
           const half = { translate: `${(p.x - home.x) / 2}px ${(p.y - home.y) / 2}px`, rotate: '-8deg', scale: String((p.scale + 1) / 2) };
           const [lifted] = await Promise.all([anim(p.node, [lying, half], { duration: 500 }), fly((p.x + home.x) / 2, (p.y + home.y) / 2, 500)]);
           if (dead) return;
-          window.sounds?.play('wrong');
           const bubble = make('build-extra say bad', german() ? 'Hoppla!' : 'Oops!');
           cursors.push(bubble);
           Object.assign(bubble.style, { left: `${Math.min((p.x + home.x) / 2 + 30, max - 80)}px`, top: `${(p.y + home.y) / 2 - 30}px` });
@@ -358,7 +354,6 @@
     await move(`${x - 30}px ${y + 50}px`, `${x}px ${y + box.h / 2}px`, 450);
     select.animate([{ width: '0px' }, { width: `${box.w + 8}px` }], { duration: 500, fill: 'forwards' });
     await move(`${x}px ${y + box.h / 2}px`, `${x + box.w}px ${y + box.h - 4}px`, 500);
-    window.sounds?.play('click');
     bubble.style.opacity = 1;
     await wait(1300);
     await Promise.all(nodes.map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.catch(() => {})));

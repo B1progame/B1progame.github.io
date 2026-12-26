@@ -13,12 +13,12 @@ const words = {
   en: { video: 'From my video', now: 'What I am working on now', look: 'Look inside', site: 'Website', windows: 'Download for Windows',
     download: 'Download', downloads: 'See downloads', close: 'Close', more: 'Swipe or scroll sideways for more pictures',
     changes: (n) => `${n} changes in the last 30 days`, releases: 'Newest releases', share: 'Share this page',
-    copied: 'Link copied', copy: 'Copy this link:', on: 'Sound on', off: 'Sound off', replay: 'Replay intro',
+    copied: 'Link copied', copy: 'Copy this link:',
     stats: (p, c) => `${p} projects, ${c} changes this month`, live: 'live from GitHub' },
   de: { video: 'Aus meinem Video', now: 'Daran arbeite ich gerade', look: 'Ansehen', site: 'Webseite', windows: 'Für Windows laden',
     download: 'Download', downloads: 'Zu den Downloads', close: 'Schließen', more: 'Wischen oder seitlich scrollen für mehr Bilder',
     changes: (n) => `${n} Änderungen in den letzten 30 Tagen`, releases: 'Neueste Versionen', share: 'Seite teilen',
-    copied: 'Link kopiert', copy: 'Diesen Link kopieren:', on: 'Ton an', off: 'Ton aus', replay: 'Intro nochmal',
+    copied: 'Link kopiert', copy: 'Diesen Link kopieren:',
     stats: (p, c) => `${p} Projekte, ${c} Änderungen in diesem Monat`, live: 'live von GitHub' },
 };
 let lang = 'en';
@@ -39,9 +39,18 @@ const el = (tag, props = {}, ...children) => {
 function icon(link) {
   if (link.logo) return el('img', { className: 'logo', src: link.logo, alt: '', width: 48, height: 48 });
   const holder = el('span');
-  holder.innerHTML = `<svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[link.icon] || icons.link}</svg>`;
+  holder.innerHTML = `<svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(icons[link.icon] || icons.link).replace(/<(path|rect|circle) /g, '<$1 pathLength="1" ')}</svg>`;
   return holder.firstChild;
 }
+
+// A picture that fails to load (bad connection) is asked for again, up to three times.
+document.addEventListener('error', (e) => {
+  const image = e.target;
+  const tries = Number(image.dataset?.retry || 0);
+  if (image.tagName !== 'IMG' || tries >= 3) return;
+  image.dataset.retry = tries + 1;
+  setTimeout(() => { image.src = image.getAttribute('src'); }, 900 * (tries + 1));
+}, true);
 
 const picture = (src, alt = '') => el('img', { src, alt, decoding: 'async' });
 
@@ -213,9 +222,6 @@ function labels() {
   byId('share').textContent = t.share;
   document.querySelector('.langbar').dataset.on = lang;
   for (const b of document.querySelectorAll('.langbar button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
-  byId('replay').textContent = t.replay;
-  byId('sound').textContent = window.sounds?.on ? t.on : t.off;
-  byId('sound').setAttribute('aria-pressed', String(!!window.sounds?.on));
 }
 
 const statsText = (count, main) => t.stats(count, main.live ? main.total : rounded(main.total))
@@ -324,12 +330,6 @@ async function setLanguage(next) {
 for (const button of document.querySelectorAll('.langbar button')) {
   button.addEventListener('click', () => setLanguage(button.dataset.lang));
 }
-byId('sound').addEventListener('click', () => { window.sounds?.toggle(); labels(); });
-byId('replay').addEventListener('click', () => {
-  // Keep this tap from skipping the animation it starts.
-  setTimeout(() => document.dispatchEvent(new Event('replay')), 60);
-});
-
 byId('share').addEventListener('click', async () => {
   const status = byId('status');
   const shared = { title: document.title, url: location.href };

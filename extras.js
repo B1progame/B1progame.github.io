@@ -1,4 +1,4 @@
-// Start animation, gravity easter egg and sounds. The page works without this file.
+// Start animation, gravity easter egg. The page works without this file.
 (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const $ = (s) => document.querySelector(s);
@@ -16,48 +16,6 @@
     return null;
   };
 
-  /* ---------- sounds: made in the browser, off until switched on ---------- */
-  let audio = null;
-  let on = store('localStorage', 'sound') === 'on';
-
-  function tone(from, to, length, volume = .06, type = 'sine') {
-    if (!on) return;
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-    const t = audio.currentTime;
-    const note = audio.createOscillator();
-    const gain = audio.createGain();
-    note.type = type;
-    note.frequency.setValueAtTime(from, t);
-    note.frequency.exponentialRampToValueAtTime(to, t + length);
-    gain.gain.setValueAtTime(volume, t);
-    gain.gain.exponentialRampToValueAtTime(.0001, t + length);
-    note.connect(gain).connect(audio.destination);
-    note.start(t);
-    note.stop(t + length);
-  }
-  const sounds = {
-    click: () => tone(660, 990, .08),
-    key: () => tone(1500, 900, .03, .025, 'square'),
-    open: () => tone(220, 880, .28, .05, 'triangle'),
-    wrong: () => tone(300, 140, .3, .07, 'sawtooth'),
-    drop: (power) => tone(150, 60, .12, Math.min(.12, power / 120)),
-  };
-  window.sounds = {
-    get on() { return on; },
-    play: (name, value) => sounds[name](value),
-    toggle() {
-      on = !on;
-      store('localStorage', 'sound', on ? 'on' : 'off');
-      sounds.open();
-      return on;
-    },
-  };
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('a.card, .featured a')) sounds.open();
-    else if (e.target.closest('button, a')) sounds.click();
-  });
-
   /* =========================================================================
      Start animation: a team of cursors builds the page. Each one takes the next
      unbuilt part that is on screen. Parts further down are built when you
@@ -74,7 +32,7 @@
   }
 
   const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff'],
-    ['Pixel', '#5fe0b8'], ['Sound', '#ffd166'], ['Bugfix', '#ff8080']];
+    ['Pixel', '#5fe0b8'], ['Icons', '#ffd166'], ['Bugfix', '#ff8080']];
   const chatter = {
     en: ['nice!', 'ship it', 'looks good', 'one pixel left', 'love this', 'wow', 'done!'],
     de: ['schön!', 'fertig!', 'sieht gut aus', '1 px nach links', 'gefällt mir', 'wow', 'passt!'],
@@ -140,7 +98,6 @@
       a.cancel();
     }
     async function click(c) {
-      sounds.click();
       const ring = extra('ring');
       ring.style.setProperty('--c', c.colour);
       place(ring, c.x, c.y);
@@ -229,7 +186,6 @@
         done.textContent = value;
         rest.textContent = hidden;
         tip(c, value ? done : caret);
-        sounds.key();
         await sleep(speed + Math.random() * speed * .6);
       };
       for (let i = 1; i <= text.length; i++) {
@@ -237,7 +193,6 @@
         if (at >= 0 && i === at) {
           const wrong = typo[1];
           for (let k = 1; k <= wrong.length; k++) await write(text.slice(0, at) + wrong.slice(0, k), text.slice(at + k));
-          sounds.wrong();
           await say(c, 'typo!', 450, true);
           for (let k = wrong.length - 1; k >= 0; k--) await write(text.slice(0, at) + wrong.slice(0, k), text.slice(at + k));
         }
@@ -256,14 +211,12 @@
       for (let i = 1; i <= line.length; i++) {
         chip.textContent = line.slice(0, i);
         tip(c, chip);
-        sounds.key();
         await sleep(45);
       }
       await sleep(280);
       await say(c, 'Ctrl + Enter', 420);
       drop(chip);
       show(node);
-      sounds.open();
       (await anim(node, [{ scale: .2, rotate: '-200deg', opacity: 0 }, { scale: 1.15, rotate: '10deg', opacity: 1 }, { scale: 1, rotate: '0deg' }], { duration: 700 })).cancel();
     }
 
@@ -288,7 +241,6 @@
       for (let i = 1; i <= query.length; i++) {
         field.textContent = query.slice(0, i);
         tip(c, field);
-        sounds.key();
         await sleep(38);
       }
       field.textContent = `${query}  ·  searching`;
@@ -342,7 +294,6 @@
       place(oops, b.x, b.y);
       oops.style.width = `${b.w}px`;
       oops.style.height = `${b.h}px`;
-      sounds.wrong();
       anim(oops, [{ translate: '0' }, { translate: '-9px' }, { translate: '9px' }, { translate: '-5px' }, { translate: '0' }], { duration: 350 }).catch(() => {});
       await say(c, 'Oops, wrong app', 800, true);
       await say(c, 'Ctrl + Z', 380);
@@ -391,7 +342,7 @@
     job('#bio', (c, n) => type(c, n, ['game', 'gmae']));
     job('#stats', (c, n) => type(c, n));
     job('#tags li', (c, n) => drag(c, n));
-    job('header .buttons .button', (c, n) => drag(c, n));
+    job('#share', (c, n) => drag(c, n));
     job('#content .featured', draw);
     job('.featured .now', (c, n) => type(c, n));
     job('.featured .top > *', (c, n) => (n.matches('h2') ? type(c, n) : drag(c, n)));
@@ -479,14 +430,13 @@
       const room = () => Math.max(60, document.documentElement.clientWidth - box(title).x - box(title).w - 30);
       const at = (x, y, turn = 0, size = 1) => ({ translate: `${x}px ${y}px`, rotate: `${turn}deg`, scale: String(size) });
       const home = at(0, 0);
-      const grab = async () => { await click(c); sounds.click(); };
+      const grab = async () => { await click(c); };
 
       // Each breakage has its own way of being repaired.
       const breakages = [
         // The name flies away, dodges once, and has to be dragged home.
         async () => {
           const far = at(Math.min(room(), 420), -30, 340, .7);
-          sounds.wrong();
           let held = await anim(title, [home, far], { duration: 900 });
           await say(c, L('hey, come back!', 'hey, komm zurück!'), 500, true);
           const b = box(title);
@@ -507,7 +457,6 @@
         },
         // The logo turns upside down; the cursor winds it back.
         async () => {
-          sounds.wrong();
           const over = await anim(portrait, [home, at(0, 0, 180)], { duration: 500, easing: 'cubic-bezier(.3, 1.8, .5, 1)' });
           await go(portrait, 450, 56, 0);
           await say(c, L('that is not right', 'das ist falsch herum'), 500);
@@ -524,7 +473,6 @@
         // The letters drop out; they are picked up one by one.
         async () => {
           const spots = letters.map((l) => middle(l));
-          sounds.wrong();
           const down = await Promise.all(letters.map((l, i) => {
             const lying = at((i - 2) * 16, 110 + Math.random() * 40, (Math.random() - .5) * 170);
             return anim(l, [home, lying], { duration: 550, delay: i * 70, easing: 'cubic-bezier(.4, 0, .7, 1.6)' })
@@ -533,7 +481,6 @@
           await say(c, L('oh no, the letters', 'oh nein, die Buchstaben'), 500, true);
           for (let i = 0; i < letters.length; i++) {
             await go(letters[i], 220);
-            sounds.click();
             const lift = anim(letters[i], [down[i].lying, home], { duration: 330 });
             await moveTo(c, ...spots[i], 330);
             down[i].a.cancel();
@@ -546,7 +493,6 @@
           const restore = () => letters.forEach((l, i) => { l.textContent = real[i]; });
           undo.add(restore);
           const junk = '#$%&@?!01<>/';
-          sounds.wrong();
           for (let k = 0; k < 9; k++) {
             letters.forEach((l) => { l.textContent = junk[Math.floor(Math.random() * junk.length)]; });
             await sleep(70);
@@ -557,14 +503,12 @@
           for (let i = 0; i < letters.length; i++) {
             await go(letters[i], 160, 0, 4);
             letters[i].textContent = real[i];
-            sounds.key();
             await sleep(110);
           }
           undo.delete(restore);
         },
         // Squashed flat: pull it back into shape by the corner.
         async () => {
-          sounds.wrong();
           const squashed = { scale: '1.9 .35' };
           const flat = await anim(title, [{ scale: '1 1' }, squashed], { duration: 420, easing: 'cubic-bezier(.3, 1.8, .5, 1)' });
           const q = box(title);
@@ -579,7 +523,6 @@
         // The logo rolls off and is rolled back.
         async () => {
           const far = at(Math.min(room(), 340), 0, 720);
-          sounds.wrong();
           const gone = await anim(portrait, [home, far], { duration: 1000, easing: 'ease-in' });
           await say(c, L('where are you going?', 'wohin rollst du?'), 450, true);
           await go(portrait, 500, 50, 0);
@@ -604,7 +547,6 @@
       await go(title, 450);
       await click(c);
       mend();
-      sounds.open();
       broken.forEach((n) => anim(n, [{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], { duration: 420, fill: 'none' }).catch(() => {}));
       await say(c, L('fixed!', 'repariert!'), 900);
       await anim(c.node, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
@@ -685,7 +627,6 @@
   }
 
   document.addEventListener('built', () => { if (wanted()) buildIntro(); else document.body.classList.remove('pre-intro'); }, { once: true });
-  document.addEventListener('replay', () => { if (!still.matches) buildIntro(); });
   // The page is about to be redrawn (language change): finish the show first.
   document.addEventListener('redraw', () => stopBuild?.());
 
@@ -704,7 +645,6 @@
   $('.portrait').addEventListener('click', () => {
     const now = performance.now();
     taps = [...taps.filter((t) => now - t < 2500), now];
-    sounds.click();
     $('.portrait').animate([{ scale: 1 }, { scale: 1 + taps.length * .05 }, { scale: 1 }], 220);
     if (taps.length >= 5 && !world) { taps = []; fall(); }
   });
@@ -732,7 +672,7 @@
           const floor = innerHeight - p.rect.bottom, left = -p.rect.left, right = innerWidth - p.rect.right;
           if (p.y > floor) {
             p.y = floor;
-            if (p.vy > 4) sounds.drop(p.vy);
+            
             p.vy *= -.45;
             p.vx *= .92;
             p.va = p.va * .7 - p.a * .04;

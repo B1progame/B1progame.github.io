@@ -27,7 +27,7 @@
     if (box.parentElement !== home) home.append(box);
     box.classList.toggle('corner', wide.matches);
     if (!wide.matches) { box.style.cssText = ''; return true; }
-    const last = document.querySelector('header .buttons').getBoundingClientRect();
+    const last = document.getElementById('tags').getBoundingClientRect();
     const height = Math.min(135, innerHeight - last.bottom - 24);
     box.style.height = `${height}px`;
     box.style.width = `${height * 1.3}px`;

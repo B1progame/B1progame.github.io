@@ -388,3 +388,13 @@ main { position: relative; z-index: 1; }
 .plain { line-height: 1.7; }
 .plain a { color: inherit; }
 .workshop.sleeping { visibility: hidden; }
+
+/* ---------- share button, top left ---------- */
+.button.share { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); z-index: 15; margin: 0; }
+.pre-intro .share { visibility: hidden; }
+#status { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 54px); left: max(12px, env(safe-area-inset-left)); z-index: 15; margin: 0; max-width: 260px; text-align: left; }
+
+/* ---------- social logos draw themselves when you point at them ---------- */
+a.card:hover svg.logo > *, a.card:focus-visible svg.logo > *, a.card:active svg.logo > * { stroke-dasharray: 1; animation: draw-logo 1s ease-in-out backwards; }
+@keyframes draw-logo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { a.card svg.logo > * { animation: none !important; } }
