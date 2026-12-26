@@ -452,32 +452,146 @@
     const busyBuilding = () => !!next() || jobs.some((j) => j.taken && !j.done);
     async function fixer() {
       const german = document.documentElement.lang === 'de';
-      const tries = german
-        ? ['wird repariert …', 'Kabel neu stecken', 'fast …', 'aus und wieder an?', 'hmm']
-        : ['fixing …', 'turn it off and on?', 'almost …', 'one more try', 'hmm'];
-      const nope = german ? ['nö', 'schon wieder!', 'immer noch kaputt'] : ['nope', 'again?!', 'still broken'];
-      await sleep(1600);
+      const L = (en, de) => (german ? de : en);
+      // Wait until the logo and the name have been built.
+      while (broken.some((n) => !byNode.get(n)?.done && byNode.has(n))) await sleep(200);
       const c = cursorFor(team.length - 1);
-      const reach = async (node) => {
-        const b = box(node);
-        await moveTo(c, b.x + b.w * (.3 + Math.random() * .5), b.y + b.h * (.4 + Math.random() * .4), 500);
-        await click(c);
+      const letters = [...title.querySelectorAll('.letter')];
+      const middle = (node, dx = 0, dy = 0) => {
+        const q = box(node);
+        return [q.x + q.w / 2 + dx, q.y + q.h / 2 + dy];
       };
-      for (let i = 0; i < 3 || (busyBuilding() && i < 25); i++) {
-        const node = broken[i % 2];
-        if (node.classList.contains('waiting')) { await sleep(300); continue; }
-        await reach(node);
-        node.classList.add('calm'); // looks fixed for a moment
-        await say(c, tries[i % tries.length], 650);
-        node.classList.remove('calm');
-        sounds.wrong();
-        await say(c, nope[i % nope.length], 500, true);
+      const go = (node, duration = 450, dx = 0, dy = 0) => moveTo(c, ...middle(node, dx, dy), duration);
+      const room = () => Math.max(60, document.documentElement.clientWidth - box(title).x - box(title).w - 30);
+      const at = (x, y, turn = 0, size = 1) => ({ translate: `${x}px ${y}px`, rotate: `${turn}deg`, scale: String(size) });
+      const home = at(0, 0);
+      const grab = async () => { await click(c); sounds.click(); };
+
+      // Each breakage has its own way of being repaired.
+      const breakages = [
+        // The name flies away, dodges once, and has to be dragged home.
+        async () => {
+          const far = at(Math.min(room(), 420), -30, 340, .7);
+          sounds.wrong();
+          let held = await anim(title, [home, far], { duration: 900 });
+          await say(c, L('hey, come back!', 'hey, komm zurück!'), 500, true);
+          const b = box(title);
+          const dodge = at(Math.min(room(), 260), 210, 700, .7);
+          await moveTo(c, b.x + b.w / 2 - 20, b.y + b.h / 2, 550);
+          const away = anim(title, [far, dodge], { duration: 420 });
+          await say(c, L('too slow', 'zu langsam'), 350);
+          held.cancel();
+          held = await away;
+          await go(title, 500);
+          await grab();
+          const q = box(title), from = [q.x + q.w / 2, q.y + q.h / 2];
+          const back = anim(title, [dodge, at(0, 0, 720)], { duration: 900 });
+          await moveTo(c, from[0] - 260, from[1] - 210, 900);
+          held.cancel();
+          (await back).cancel();
+          await say(c, L('got you', 'hab dich'), 450);
+        },
+        // The logo turns upside down; the cursor winds it back.
+        async () => {
+          sounds.wrong();
+          const over = await anim(portrait, [home, at(0, 0, 180)], { duration: 500, easing: 'cubic-bezier(.3, 1.8, .5, 1)' });
+          await go(portrait, 450, 56, 0);
+          await say(c, L('that is not right', 'das ist falsch herum'), 500);
+          await grab();
+          const [x, y] = middle(portrait);
+          const turning = anim(portrait, [at(0, 0, 180), at(0, 0, 360)], { duration: 1000, easing: 'linear' });
+          for (let k = 1; k <= 8; k++) {
+            const angle = (k / 8) * Math.PI;
+            await moveTo(c, x + 56 * Math.cos(angle), y + 56 * Math.sin(angle), 125);
+          }
+          over.cancel();
+          (await turning).cancel();
+        },
+        // The letters drop out; they are picked up one by one.
+        async () => {
+          sounds.wrong();
+          const down = await Promise.all(letters.map((l, i) => {
+            const lying = at((i - 2) * 16, 110 + Math.random() * 40, (Math.random() - .5) * 170);
+            return anim(l, [home, lying], { duration: 550, delay: i * 70, easing: 'cubic-bezier(.4, 0, .7, 1.6)' })
+              .then((a) => ({ a, lying }));
+          }));
+          await say(c, L('oh no, the letters', 'oh nein, die Buchstaben'), 500, true);
+          for (let i = 0; i < letters.length; i++) {
+            await go(letters[i], 220);
+            sounds.click();
+            const lift = anim(letters[i], [down[i].lying, home], { duration: 330 });
+            await moveTo(c, c.x - (i - 2) * 16, c.y - 120, 330);
+            down[i].a.cancel();
+            (await lift).cancel();
+          }
+        },
+        // The name turns into nonsense and is typed again.
+        async () => {
+          const real = letters.map((l) => l.textContent);
+          const restore = () => letters.forEach((l, i) => { l.textContent = real[i]; });
+          undo.add(restore);
+          const junk = '#$%&@?!01<>/';
+          sounds.wrong();
+          for (let k = 0; k < 9; k++) {
+            letters.forEach((l) => { l.textContent = junk[Math.floor(Math.random() * junk.length)]; });
+            await sleep(70);
+          }
+          await go(title, 400, -box(title).w / 2, 10);
+          await say(c, L('let me type it', 'ich tippe es neu'), 450);
+          await grab();
+          for (let i = 0; i < letters.length; i++) {
+            await go(letters[i], 160, 0, 26);
+            letters[i].textContent = real[i];
+            sounds.key();
+            await sleep(110);
+          }
+          undo.delete(restore);
+        },
+        // Squashed flat: pull it back into shape by the corner.
+        async () => {
+          sounds.wrong();
+          const squashed = { scale: '1.9 .35' };
+          const flat = await anim(title, [{ scale: '1 1' }, squashed], { duration: 420, easing: 'cubic-bezier(.3, 1.8, .5, 1)' });
+          const q = box(title);
+          await moveTo(c, q.x + q.w, q.y + q.h, 450);
+          await grab();
+          const shape = anim(title, [squashed, { scale: '.8 1.35' }, { scale: '1.1 .92' }, { scale: '1 1' }], { duration: 900 });
+          await moveTo(c, q.x + q.w * .65, q.y + q.h * 4, 450);
+          await moveTo(c, q.x + q.w * .75, q.y + q.h * 2.2, 450);
+          flat.cancel();
+          (await shape).cancel();
+        },
+        // The logo rolls off and is rolled back.
+        async () => {
+          const far = at(Math.min(room(), 340), 0, 720);
+          sounds.wrong();
+          const gone = await anim(portrait, [home, far], { duration: 1000, easing: 'ease-in' });
+          await say(c, L('where are you going?', 'wohin rollst du?'), 450, true);
+          await go(portrait, 500, 50, 0);
+          await grab();
+          const [x, y] = middle(portrait);
+          const roll = anim(portrait, [far, home], { duration: 1000 });
+          await moveTo(c, x + 50 - Math.min(room(), 340), y, 1000);
+          gone.cancel();
+          (await roll).cancel();
+        },
+      ];
+
+      // The name always flies first; the rest come in a new order on every visit.
+      const rest = breakages.splice(1).sort(() => Math.random() - .5);
+      breakages.push(...rest);
+      for (let i = 0; i < 4 || (busyBuilding() && i < breakages.length * 2); i++) {
+        await sleep(700); // glitching quietly before the next thing breaks
+        broken.forEach((n) => n.classList.add('calm'));
+        await breakages[i % breakages.length]();
+        broken.forEach((n) => n.classList.remove('calm'));
       }
-      await reach(title);
+      await go(title, 450);
+      await click(c);
       mend();
       sounds.open();
       broken.forEach((n) => anim(n, [{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], { duration: 420, fill: 'none' }).catch(() => {}));
-      await say(c, german ? 'repariert!' : 'fixed!', 900);
+      await say(c, L('fixed!', 'repariert!'), 900);
       await anim(c.node, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
     }
 
