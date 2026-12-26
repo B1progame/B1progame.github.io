@@ -387,3 +387,4 @@ main { position: relative; z-index: 1; }
 #name .letter { display: inline-block; }
 .plain { line-height: 1.7; }
 .plain a { color: inherit; }
+.workshop.sleeping { visibility: hidden; }

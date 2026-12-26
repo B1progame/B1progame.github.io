@@ -229,7 +229,9 @@
     await addLanguages();
     let n = 0;
     for (;;) {
-      if (!place() || !onScreen()) { await wait(1000); continue; }
+      const building = !!document.querySelector('.glitch');
+      box.classList.toggle('sleeping', building);
+      if (building || !place() || !onScreen()) { await wait(1000); continue; }
       const [en, de, colour, strokes, picture] = things[n++ % things.length];
       logo.removeAttribute('href');
       logo.removeAttribute('mask');
@@ -274,5 +276,5 @@
   }
 
   addEventListener('resize', place);
-  setTimeout(run, 3000); // after the first parts of the page are up
+  document.addEventListener('built', run, { once: true });
 })();
