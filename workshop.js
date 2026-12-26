@@ -16,8 +16,8 @@
 
   const box = Object.assign(document.createElement('div'), { className: 'workshop' });
   box.setAttribute('aria-hidden', 'true');
-  box.innerHTML = '<svg viewBox="0 0 100 82" preserveAspectRatio="xMinYMid meet"><g></g><text class="big" x="50" y="43" text-anchor="middle"></text><text x="50" y="79" text-anchor="middle"></text></svg>';
-  const svg = box.firstChild, sheet = svg.querySelector('g'), big = svg.querySelector('.big'), label = svg.querySelector('text:not(.big)');
+  box.innerHTML = '<svg viewBox="0 0 100 82" preserveAspectRatio="xMinYMid meet"><g></g><image x="22" y="7" width="56" height="56"/><text class="big" x="50" y="43" text-anchor="middle"></text><text x="50" y="79" text-anchor="middle"></text></svg>';
+  const svg = box.firstChild, sheet = svg.querySelector('g'), big = svg.querySelector('.big'), logo = svg.querySelector('image'), label = svg.querySelector('text:not(.big)');
   const wide = matchMedia('(min-width: 940px)');
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -84,12 +84,17 @@
 
   async function addLanguages() {
     try {
-      const { profile } = await (await fetch('links.json')).json();
+      const { profile, groups } = await (await fetch('links.json')).json();
+      // Your apps with their real logos, inside a frame the cursors draw first.
+      const frame = ['M34 3 H20 Q17 3 17 7 V23', 'M66 3 H80 Q83 3 83 7 V23', 'M17 47 V63 Q17 67 20 67 H34', 'M83 47 V63 Q83 67 80 67 H66'];
+      const apps = groups.flatMap((g) => g.links).filter((l) => l.about && l.logo)
+        .map((l) => [l.title, l.title, l.color || '#b48cff', frame, '', l.logo]);
       const drawn = (profile.languages || []).map((name) => [`I code in ${name}`, `Ich code in ${name}`,
         badges[name]?.[1] || '#b48cff', badge, badges[name]?.[0] || name.slice(0, 2).toUpperCase()]);
-      // A language first, then a thing, and so on.
-      const mixed = drawn.flatMap((d, i) => [d, things[i % things.length]]);
-      things.splice(0, things.length, ...mixed, ...things.slice(drawn.length));
+      // An app, then a language or a little drawing, and so on.
+      const others = drawn.flatMap((d, i) => [d, things[i % things.length]]);
+      const mixed = others.flatMap((other, i) => (i < apps.length ? [apps[i], other] : [other]));
+      things.splice(0, things.length, ...mixed);
     } catch { /* only the things then */ }
   }
 
@@ -98,7 +103,9 @@
     let n = 0;
     for (;;) {
       if (!place() || !onScreen()) { await wait(1000); continue; }
-      const [en, de, colour, strokes, short] = things[n++ % things.length];
+      const [en, de, colour, strokes, short, picture] = things[n++ % things.length];
+      logo.removeAttribute('href');
+      logo.getAnimations().forEach((a) => a.cancel());
       big.textContent = '';
       big.style.fill = colour;
       sheet.replaceChildren();
@@ -110,6 +117,10 @@
         for (let d; (d = queue.shift());) await stroke(cursor, d, colour);
       }));
       big.textContent = short || '';
+      if (picture) {
+        logo.setAttribute('href', picture);
+        logo.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
+      }
       const name = document.documentElement.lang === 'de' ? de : en;
       for (let i = 1; i <= name.length; i++) {
         label.textContent = name.slice(0, i);
@@ -121,6 +132,7 @@
       sheet.replaceChildren();
       sheet.classList.remove('done');
       big.textContent = '';
+      logo.removeAttribute('href');
       label.textContent = '';
       box.getAnimations().forEach((a) => a.cancel());
       await wait(400);
