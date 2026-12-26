@@ -179,6 +179,7 @@ function reveal() {
 // The name arrives one letter after the other.
 function intro(name) {
   const title = document.getElementById('name');
+  title.dataset.text = name;
   if (still.matches) { title.textContent = name; return; }
   title.setAttribute('aria-label', name);
   title.replaceChildren(...[...name].map((letter, i) => {

@@ -442,6 +442,45 @@
       }
     }
 
+    // The name and the logo are broken while the page is being built. Bugfix keeps trying.
+    const portrait = $('.portrait'), title = $('#name');
+    title.dataset.text = title.textContent;
+    portrait.style.setProperty('--picture', `url("${$('#avatar').src}")`);
+    const broken = [portrait, title];
+    broken.forEach((n) => n.classList.add('glitch'));
+    const mend = () => broken.forEach((n) => n.classList.remove('glitch', 'calm'));
+    const busyBuilding = () => !!next() || jobs.some((j) => j.taken && !j.done);
+    async function fixer() {
+      const german = document.documentElement.lang === 'de';
+      const tries = german
+        ? ['wird repariert …', 'Kabel neu stecken', 'fast …', 'aus und wieder an?', 'hmm']
+        : ['fixing …', 'turn it off and on?', 'almost …', 'one more try', 'hmm'];
+      const nope = german ? ['nö', 'schon wieder!', 'immer noch kaputt'] : ['nope', 'again?!', 'still broken'];
+      await sleep(1600);
+      const c = cursorFor(team.length - 1);
+      const reach = async (node) => {
+        const b = box(node);
+        await moveTo(c, b.x + b.w * (.3 + Math.random() * .5), b.y + b.h * (.4 + Math.random() * .4), 500);
+        await click(c);
+      };
+      for (let i = 0; i < 3 || (busyBuilding() && i < 25); i++) {
+        const node = broken[i % 2];
+        if (node.classList.contains('waiting')) { await sleep(300); continue; }
+        await reach(node);
+        node.classList.add('calm'); // looks fixed for a moment
+        await say(c, tries[i % tries.length], 650);
+        node.classList.remove('calm');
+        sounds.wrong();
+        await say(c, nope[i % nope.length], 500, true);
+      }
+      await reach(title);
+      mend();
+      sounds.open();
+      broken.forEach((n) => anim(n, [{ scale: 1 }, { scale: 1.08 }, { scale: 1 }], { duration: 420, fill: 'none' }).catch(() => {}));
+      await say(c, german ? 'repariert!' : 'fixed!', 900);
+      await anim(c.node, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
+    }
+
     const skip = add('button', 'button skip', 'Skip animation');
     extras.add(skip);
     async function worker(n) {
@@ -486,6 +525,7 @@
       undo.forEach((restore) => restore());
       extras.forEach((node) => node.remove());
       jobs.forEach((j) => { show(j.node); j.node.classList.remove('busy'); });
+      mend();
       removeEventListener('keydown', escape);
       removeEventListener('resize', resized);
     }
@@ -500,7 +540,8 @@
     // Hide the skip button while the cursors have nothing to do on screen.
     timers.add(setInterval(() => { skip.hidden = !next() && !jobs.some((j) => j.taken && !j.done); }, 300));
     // Fewer cursors on small screens, so they do not cover everything.
-    Promise.all(team.slice(0, innerWidth < 600 ? 5 : team.length).map((_, n) => worker(n))).then(stop).catch((error) => {
+    // The last one of the team does not build: it is busy with the glitch.
+    Promise.all([...team.slice(0, innerWidth < 600 ? 4 : team.length - 1).map((_, n) => worker(n)), fixer()]).then(stop).catch((error) => {
       if (error === STOP) return;
       console.error(error);
       stop(); // never leave the page half built
