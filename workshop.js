@@ -238,17 +238,29 @@
       label.textContent = '';
       await together(strokes, (cursor, d) => stroke(cursor, d, colour));
       if (picture) await drawLogo(picture, colour);
-      // Done: the cursors step aside, so they do not cover the logo or its name.
-      cursors.forEach((cursor, i) => {
-        const aside = spot(96, 8 + i * 30);
-        cursor.node.animate([{ translate: cursor.at }, { translate: aside }], { duration: 450, easing: 'ease-in-out' });
+      // One cursor writes the name, letter under its tip; the other steps aside.
+      const step = (cursor, aside, duration = 450) => {
+        cursor.node.animate([{ translate: cursor.at }, { translate: aside }], { duration, easing: 'ease-in-out' });
         cursor.node.style.translate = cursor.at = aside;
-      });
+      };
+      const [other, writer] = cursors;
+      step(other, spot(96, 8));
       const name = document.documentElement.lang === 'de' ? de : en;
+      const end = () => {
+        const r = label.getBoundingClientRect(), frame = box.getBoundingClientRect();
+        return `${r.right - frame.left}px ${r.top - frame.top + r.height * .6}px`;
+      };
       for (let i = 1; i <= name.length; i++) {
         label.textContent = name.slice(0, i);
-        await wait(55);
+        if (i === 1) {
+          step(writer, end(), 250);
+          await wait(250);
+        }
+        writer.node.style.translate = writer.at = end();
+        await wait(70);
       }
+      await wait(300);
+      step(writer, spot(96, 38));
       sheet.classList.add('done');
       await wait(2600);
       await box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.catch(() => {});

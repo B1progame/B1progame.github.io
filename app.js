@@ -43,7 +43,7 @@ function icon(link) {
   return holder.firstChild;
 }
 
-const picture = (src, alt = '') => el('img', { src, alt, loading: 'lazy', decoding: 'async' });
+const picture = (src, alt = '') => el('img', { src, alt, decoding: 'async' });
 
 const colour = (node, link) => {
   if (link.color) node.style.setProperty('--accent', link.color);
@@ -98,7 +98,7 @@ function opens(anchor, link) {
 function slideshow(shots) {
   const images = shots.map((src, i) => {
     const image = picture(src);
-    if (i === 0) Object.assign(image, { className: 'on', loading: 'eager' }); // first picture shows at once
+    if (i === 0) image.className = 'on';
     return image;
   });
   let at = 0;

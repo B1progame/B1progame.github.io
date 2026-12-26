@@ -155,6 +155,16 @@
       drop(bubble);
     }
     const show = (node) => node.classList.remove('waiting');
+    // Text only appears under a cursor: keep its tip at the end of what is written.
+    function tip(c, node) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = range.getClientRects();
+      const r = rects.length ? rects[rects.length - 1] : node.getBoundingClientRect();
+      c.x = Math.max(4, Math.min(r.right + scrollX, document.documentElement.clientWidth - 30));
+      c.y = r.top + scrollY + r.height * .6;
+      c.node.style.translate = `${c.x}px ${c.y}px`;
+    }
 
     /* ---------- the ways a part can be made ---------- */
 
@@ -217,6 +227,7 @@
       const write = async (value, hidden) => {
         done.textContent = value;
         rest.textContent = hidden;
+        tip(c, value ? done : caret);
         sounds.key();
         await sleep(speed + Math.random() * speed * .6);
       };
@@ -243,6 +254,7 @@
       const line = '<img src="logo.jpg">';
       for (let i = 1; i <= line.length; i++) {
         chip.textContent = line.slice(0, i);
+        tip(c, chip);
         sounds.key();
         await sleep(45);
       }
@@ -274,6 +286,7 @@
       const query = `${name.toLowerCase()} screenshot`;
       for (let i = 1; i <= query.length; i++) {
         field.textContent = query.slice(0, i);
+        tip(c, field);
         sounds.key();
         await sleep(38);
       }
@@ -509,6 +522,7 @@
         },
         // The letters drop out; they are picked up one by one.
         async () => {
+          const spots = letters.map((l) => middle(l));
           sounds.wrong();
           const down = await Promise.all(letters.map((l, i) => {
             const lying = at((i - 2) * 16, 110 + Math.random() * 40, (Math.random() - .5) * 170);
@@ -520,7 +534,7 @@
             await go(letters[i], 220);
             sounds.click();
             const lift = anim(letters[i], [down[i].lying, home], { duration: 330 });
-            await moveTo(c, c.x - (i - 2) * 16, c.y - 120, 330);
+            await moveTo(c, ...spots[i], 330);
             down[i].a.cancel();
             (await lift).cancel();
           }
@@ -540,7 +554,7 @@
           await say(c, L('let me type it', 'ich tippe es neu'), 450);
           await grab();
           for (let i = 0; i < letters.length; i++) {
-            await go(letters[i], 160, 0, 26);
+            await go(letters[i], 160, 0, 4);
             letters[i].textContent = real[i];
             sounds.key();
             await sleep(110);
@@ -597,6 +611,12 @@
 
     const skip = add('button', 'button skip', 'Skip animation');
     extras.add(skip);
+    // A part with pictures is only built once they are there (on a very slow line: after 6 seconds).
+    const loaded = (node) => Promise.race([
+      Promise.all([...node.querySelectorAll('img')].map((image) => image.decode().catch(() => {}))),
+      sleep(6000),
+    ]).then(alive);
+
     async function worker(n) {
       await sleep(250 + n * 260);
       const c = cursorFor(n);
@@ -622,6 +642,7 @@
         }
         j.taken = true;
         j.node.classList.add('busy');
+        await loaded(j.node);
         await j.run(c);
         show(j.node);
         j.node.classList.remove('busy');
