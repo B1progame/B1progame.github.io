@@ -341,3 +341,12 @@ main { position: relative; z-index: 1; }
 .mini svg { display: block; fill: var(--c); stroke: #fff; stroke-width: 1; }
 .mini span { display: inline-block; margin-left: 7px; padding: 0 5px; border-radius: 6px; background: var(--c); color: #170a1c; font-size: .55rem; font-weight: 700; }
 .rescuing .workshop { visibility: hidden; }
+
+/* ---------- nothing can be opened before it is built ---------- */
+.waiting, .waiting *, .busy, .busy *, .card:has(.waiting, .busy), .rescuing main { pointer-events: none; }
+
+/* ---------- hashtags and language badges ---------- */
+#tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+#tags li { padding: 3px 10px; border-radius: 999px; box-shadow: var(--rim); background: rgb(255 255 255 / .07); font: 600 .78rem/1.5 ui-monospace, Consolas, monospace; color: var(--muted); }
+@media (min-width: 940px) { #tags { justify-content: flex-start; } }
+.workshop text.big { font-size: 20px; font-weight: 800; }

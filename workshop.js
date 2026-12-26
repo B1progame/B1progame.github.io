@@ -16,8 +16,8 @@
 
   const box = Object.assign(document.createElement('div'), { className: 'workshop' });
   box.setAttribute('aria-hidden', 'true');
-  box.innerHTML = '<svg viewBox="0 0 100 82" preserveAspectRatio="xMinYMid meet"><g></g><text x="50" y="79" text-anchor="middle"></text></svg>';
-  const svg = box.firstChild, sheet = svg.querySelector('g'), label = svg.querySelector('text');
+  box.innerHTML = '<svg viewBox="0 0 100 82" preserveAspectRatio="xMinYMid meet"><g></g><text class="big" x="50" y="43" text-anchor="middle"></text><text x="50" y="79" text-anchor="middle"></text></svg>';
+  const svg = box.firstChild, sheet = svg.querySelector('g'), big = svg.querySelector('.big'), label = svg.querySelector('text:not(.big)');
   const wide = matchMedia('(min-width: 940px)');
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -78,11 +78,29 @@
     return !document.hidden && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   };
 
+  // Short name and colour for the badge of each language in links.json.
+  const badges = { Rust: ['RS', '#ffb38a'], Python: ['PY', '#ffd166'], TypeScript: ['TS', '#5aa9ff'], JavaScript: ['JS', '#f7df4a'], Svelte: ['SV', '#ff7a59'], Java: ['JV', '#e0a86a'] };
+  const badge = ['M50 4 L82 20 V52 L50 68 L18 52 V20 Z', 'M28 24 L24 36 L28 48', 'M72 24 L76 36 L72 48'];
+
+  async function addLanguages() {
+    try {
+      const { profile } = await (await fetch('links.json')).json();
+      const drawn = (profile.languages || []).map((name) => [`I code in ${name}`, `Ich code in ${name}`,
+        badges[name]?.[1] || '#b48cff', badge, badges[name]?.[0] || name.slice(0, 2).toUpperCase()]);
+      // A language first, then a thing, and so on.
+      const mixed = drawn.flatMap((d, i) => [d, things[i % things.length]]);
+      things.splice(0, things.length, ...mixed, ...things.slice(drawn.length));
+    } catch { /* only the things then */ }
+  }
+
   async function run() {
-    let n = Math.floor(Math.random() * things.length);
+    await addLanguages();
+    let n = 0;
     for (;;) {
       if (!place() || !onScreen()) { await wait(1000); continue; }
-      const [en, de, colour, strokes] = things[n++ % things.length];
+      const [en, de, colour, strokes, short] = things[n++ % things.length];
+      big.textContent = '';
+      big.style.fill = colour;
       sheet.replaceChildren();
       label.textContent = '';
       // The two cursors take turns, so both are always busy.
@@ -91,6 +109,7 @@
         await wait(i * 260);
         for (let d; (d = queue.shift());) await stroke(cursor, d, colour);
       }));
+      big.textContent = short || '';
       const name = document.documentElement.lang === 'de' ? de : en;
       for (let i = 1; i <= name.length; i++) {
         label.textContent = name.slice(0, i);
@@ -101,6 +120,7 @@
       await box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.catch(() => {});
       sheet.replaceChildren();
       sheet.classList.remove('done');
+      big.textContent = '';
       label.textContent = '';
       box.getAnimations().forEach((a) => a.cancel());
       await wait(400);

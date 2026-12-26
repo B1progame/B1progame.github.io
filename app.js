@@ -265,6 +265,7 @@ function render() {
   if (avatar.getAttribute('src') !== profile.avatar) avatar.src = profile.avatar;
   const projects = groups.flatMap((g) => g.links).filter((l) => l.about);
   byId('stats').textContent = main?.total ? statsText(projects.length, main) : '';
+  byId('tags').replaceChildren(...(profile.tags || []).map((tag) => el('li', { textContent: `#${tag}` })));
   content.replaceChildren();
   const top = main && groups.flatMap((g) => g.links).find((l) => l.url === main.url);
   const video = videoProject(data[0]);

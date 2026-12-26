@@ -376,6 +376,7 @@
     job('#handle', (c, n) => type(c, n));
     job('#bio', (c, n) => type(c, n, ['game', 'gmae']));
     job('#stats', (c, n) => type(c, n));
+    job('#tags li', (c, n) => drag(c, n));
     job('header .buttons .button', (c, n) => drag(c, n));
     job('#content .featured', draw);
     job('.featured .now', (c, n) => type(c, n));
@@ -467,8 +468,10 @@
           c.y = scrollY + innerHeight * (.25 + (n % 5) * .13);
         }
         j.taken = true;
+        j.node.classList.add('busy');
         await j.run(c);
         show(j.node);
+        j.node.classList.remove('busy');
         j.done = true;
       }
       await anim(c.node, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
@@ -482,7 +485,7 @@
       running.forEach((a) => a.cancel());
       undo.forEach((restore) => restore());
       extras.forEach((node) => node.remove());
-      jobs.forEach((j) => show(j.node));
+      jobs.forEach((j) => { show(j.node); j.node.classList.remove('busy'); });
       removeEventListener('keydown', escape);
       removeEventListener('resize', resized);
     }
@@ -508,6 +511,15 @@
   document.addEventListener('replay', () => { if (!still.matches) buildIntro(); });
   // The page is about to be redrawn (language change): finish the show first.
   document.addEventListener('redraw', () => stopBuild?.());
+
+  // A card that is still being built cannot be opened, also not with the keyboard.
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('.card, a, button');
+    if (target && !target.classList.contains('skip') && (target.closest('.waiting, .busy') || target.querySelector('.waiting, .busy'))) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
 
   /* ---------- easter egg: tap the logo 5 times and gravity switches on ---------- */
   let taps = [], world = null;

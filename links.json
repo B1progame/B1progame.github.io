@@ -5,6 +5,8 @@
     "handle": "B1progame",
     "bio": "I make apps, tools and game mods, mostly for gamers. When I cannot find a good tool, I build it myself.",
     "avatar": "assets/avatar.jpg",
+    "tags": ["rust", "python", "typescript", "gaming", "gamemods", "indiedev"],
+    "languages": ["Rust", "Python", "TypeScript", "JavaScript", "Svelte", "Java"],
     "bio_de": "Ich baue Apps, Tools und Game-Mods, vor allem für Gamer. Wenn ich kein gutes Tool finde, baue ich es selbst."
   },
   "groups": [

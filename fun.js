@@ -85,41 +85,18 @@
   const ease = 'cubic-bezier(.45, 0, .2, 1)';
   let endRescue = null;
 
-  const loose = () => [...document.querySelectorAll('.portrait, h1, #bio, #stats, header .button, #content h2, #content .card')]
-    .filter((node) => !node.parentElement.closest('.card'))
-    .map((node) => ({ node, r: node.getBoundingClientRect() }))
-    .filter(({ r }) => r.width && r.bottom > 0 && r.top < innerHeight);
+  const PIECES = '.portrait, h1, #bio, #stats, #tags li, header .button, #content h2, #content .card';
 
-  // Scroll up with a soft start and end, so nothing jumps.
-  const glideTop = (duration) => new Promise((done) => {
+  // Scroll up slowly with a soft start and end.
+  function glideTop(duration) {
     const from = scrollY, started = performance.now();
     const step = (now) => {
       const t = Math.min(1, (now - started) / duration);
       scrollTo(0, from * (t < .5 ? 1 - 4 * t ** 3 : 4 * (1 - t) ** 3));
       if (t < 1) requestAnimationFrame(step);
-      else done();
     };
     requestAnimationFrame(step);
-    setTimeout(() => { scrollTo(0, 0); done(); }, duration + 500); // frames stop in a hidden tab
-  });
-
-  // Let go: the page shoots to the top, everything there flies up and falls, the cursors tidy up.
-  async function launch() {
-    launching = true;
-    document.dispatchEvent(new Event('redraw')); // finish the start animation if it still runs
-    band?.remove();
-    band = null;
-    raw = part = 0;
-    window.sounds?.play('open');
-    const rest = main.style.translate || '0 0';
-    main.style.translate = '';
-    main.animate([{ translate: rest }, { translate: '0 0' }], { duration: 250, easing: 'ease-out' });
-    await glideTop(700);
-    document.body.classList.add('rescuing');
-    await rescue();
-    document.body.classList.remove('rescuing');
-    lastLaunch = performance.now();
-    launching = false;
+    setTimeout(() => scrollTo(0, 0), duration + 400); // frames stop in a hidden tab
   }
 
   // While it flies and falls, scrolling would drag the page away under it.
@@ -128,28 +105,115 @@
   addEventListener('touchmove', hold, { passive: false });
   addEventListener('keydown', (e) => { if (launching && /^(Arrow|Page|Home|End| )/.test(e.key)) e.preventDefault(); });
 
-  async function rescue() {
+  // Every part of the page becomes a piece with its own speed and spin.
+  function cutLoose(lift) {
+    const small = innerWidth < 600;
+    const found = [...document.querySelectorAll(PIECES)]
+      .filter((node) => !node.parentElement.closest('.card') && node.getBoundingClientRect().width);
+    found.forEach((node) => { node.classList.remove('reveal'); node.style.transition = 'none'; });
+    return found.map((node) => {
+      const parent = node.parentElement, r = node.getBoundingClientRect(), from = parent.getBoundingClientRect();
+      const dx = r.left - from.left + r.width / 2, dy = r.top - from.top + r.height / 2;
+      // Where the piece belongs right now, in the window.
+      const home = () => { const q = parent.getBoundingClientRect(); return { x: q.left + dx, y: q.top + dy }; };
+      const start = home();
+      // Big pieces shrink while they fly, so they all fit into one pile.
+      const size = Math.min(1, (small ? 140 : 250) / r.width, (small ? 100 : 180) / r.height);
+      return { node, r, home, size, scale: 1, x: start.x, y: Math.max(-500, start.y - lift), vx: 0, vy: 0, a: 0, va: 0 };
+    });
+  }
+
+  const GRAVITY = 2200;
+  function fling(p) {
+    const peak = -(40 + Math.random() * 260); // above the top of the window
+    p.vy = p.y > peak ? -Math.sqrt(2 * GRAVITY * (p.y - peak)) : -Math.random() * 250;
+    p.vx = (Math.random() - .5) * 520;
+    p.va = (Math.random() - .5) * 420;
+  }
+
+  // One small step of gravity, bouncing off the floor, the walls and each other.
+  function step(pieces, dt, t) {
+    const floor = innerHeight, wall = document.documentElement.clientWidth;
+    for (const p of pieces) {
+      p.scale = 1 + (p.size - 1) * Math.min(1, t / .6);
+      p.w = p.r.width * p.scale / 2;
+      p.h = p.r.height * p.scale / 2;
+      p.vy += GRAVITY * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.a += p.va * dt;
+      if (p.x < p.w) { p.x = p.w; p.vx = Math.abs(p.vx) * .65; }
+      if (p.x > wall - p.w) { p.x = wall - p.w; p.vx = -Math.abs(p.vx) * .65; }
+      if (p.y > floor - p.h) {
+        p.y = floor - p.h;
+        if (p.vy > 350) window.sounds?.play('drop', p.vy / 80);
+        p.vy = p.vy > 140 ? -p.vy * .48 : 0;
+        p.vx *= .9;
+        p.va = p.va * .55 - p.a * 2;
+      }
+    }
+    if (t < 1) return; // let them fly apart before they start to collide
+    for (let i = 0; i < pieces.length; i++) {
+      for (let j = i + 1; j < pieces.length; j++) {
+        const p = pieces[i], q = pieces[j];
+        const ox = p.w + q.w - Math.abs(p.x - q.x), oy = p.h + q.h - Math.abs(p.y - q.y);
+        if (ox <= 0 || oy <= 0) continue;
+        if (ox < oy) {
+          const push = (p.x < q.x ? -ox : ox) * .3;
+          p.x += push;
+          q.x -= push;
+          [p.vx, q.vx] = [q.vx * .6, p.vx * .6];
+        } else {
+          const [top, low] = p.y < q.y ? [p, q] : [q, p];
+          top.y -= oy * .8;
+          const hit = top.vy - low.vy;
+          if (hit > 0) top.vy = hit > 160 ? low.vy - hit * .3 : low.vy;
+          top.vx *= .97;
+          top.va *= .9;
+        }
+      }
+    }
+  }
+
+  function paint(p) {
+    const h = p.home();
+    p.node.style.translate = `${p.x - h.x}px ${p.y - h.y}px`;
+    p.node.style.rotate = `${p.a}deg`;
+    p.node.style.scale = p.scale;
+  }
+
+  // Let go: everything is shot into the air and falls while the page slowly goes back up.
+  async function launch() {
+    launching = true;
+    document.dispatchEvent(new Event('redraw')); // finish the start animation if it still runs
+    band?.remove();
+    band = null;
+    const lift = part * 170; // how far the page is stretched right now
+    raw = part = 0;
+    window.sounds?.play('open');
+    main.style.translate = '';
+    document.body.classList.add('rescuing');
+    await rescue(lift);
+    document.body.classList.remove('rescuing');
+    lastLaunch = performance.now();
+    launching = false;
+  }
+
+  async function rescue(lift) {
     const running = [], cursors = [];
     let dead = false;
     const anim = (node, frames, options) => {
       const a = node.animate(frames, { easing: ease, fill: 'forwards', ...options });
       running.push(a);
-      return a.finished.catch(() => {});
+      return a.finished.catch(() => {}).then(() => a);
     };
-    const found = loose();
-    // The same fall for every part keeps the layout together, so nothing crosses over anything else.
-    const dy = innerHeight + 60 - Math.min(...found.map(({ r }) => r.top));
-    const parts = found.map(({ node, r }) => {
-      node.classList.remove('reveal');
-      // It falls right out of the screen, so nothing piles up on top of anything else.
-      const dx = 0;
-      const turn = (Math.random() - .5) * (r.width > 300 ? 2 : 4);
-      return { node, r, dx, dy, down: { translate: `${dx}px ${dy}px`, rotate: `${turn}deg` }, up: { translate: '0px 0px', rotate: '0deg' } };
-    });
+    const pieces = cutLoose(lift);
+    const settle = (p) => { p.node.style.translate = p.node.style.rotate = p.node.style.scale = p.node.style.transition = ''; };
     const stop = () => {
       dead = true;
       endRescue = null;
       running.forEach((a) => a.cancel());
+      pieces.forEach(settle);
       cursors.forEach((c) => c.remove());
       removeEventListener('resize', resized);
     };
@@ -158,19 +222,33 @@
     addEventListener('resize', resized);
     endRescue = stop;
 
-    // Everything is flung up together, then gravity takes it.
-    const toss = innerHeight * .2;
-    await Promise.all(parts.map((p) => anim(p.node, [
-      { ...p.up, easing: 'cubic-bezier(.2, .7, .4, 1)' },
-      { translate: `${p.dx / 2}px ${-toss}px`, rotate: p.down.rotate, offset: .36, easing: 'cubic-bezier(.55, 0, .9, .55)' },
-      p.down,
-    ], { duration: 1150 })));
+    pieces.forEach(fling);
+    pieces.forEach(paint);
+    glideTop(2200);
+    await new Promise((done) => {
+      let last = performance.now(), t = 0;
+      const give = setTimeout(done, 7000); // frames stop in a hidden tab
+      const frame = (now) => {
+        if (dead) return done();
+        // Fixed small steps, so the physics is the same on fast and slow screens.
+        for (let n = Math.min(6, Math.round((now - last) / (1000 / 120))); n > 0; n--) step(pieces, 1 / 120, t += 1 / 120);
+        last = now;
+        pieces.forEach(paint);
+        if (t < 3.8) return requestAnimationFrame(frame);
+        clearTimeout(give);
+        done();
+      };
+      requestAnimationFrame(frame);
+    });
     if (dead) return;
-    window.sounds?.play('drop', 14);
-    await wait(250);
+    scrollTo(0, 0);
+    pieces.forEach(paint);
+    await wait(500);
 
-    const queue = [...parts];
-    let slip = parts[Math.floor(Math.random() * parts.length)]; // one gets dropped once
+    // The cursors carry everything home, top of the page first.
+    const queue = [...pieces].sort((p, q) => p.home().y - q.home().y);
+    const seen = queue.filter((p) => p.home().y < innerHeight);
+    let slip = seen[Math.floor(Math.random() * seen.length)]; // one gets dropped once
     const team = [['Design', '#ff6fae'], ['Code', '#ff9d66'], ['Glass', '#8fb4ff'], ['Motion', '#b48cff'], ['Pixel', '#5fe0b8'], ['Sound', '#ffd166'], ['Bugfix', '#ff8080']];
     async function worker([name, colour], n) {
       await wait(n * 130);
@@ -178,35 +256,41 @@
       const node = cursorAt(name, colour);
       cursors.push(node);
       const max = document.documentElement.clientWidth - 30;
-      let at = `${n % 2 ? max : 0}px ${scrollY + innerHeight * .4}px`;
+      let at = `${n % 2 ? max : 0}px ${innerHeight * .4}px`;
       node.style.translate = at;
       const fly = async (x, y, duration) => {
-        const next = `${Math.max(4, Math.min(x, max))}px ${y}px`;
+        const next = `${Math.max(4, Math.min(x, max))}px ${Math.min(y, innerHeight - 30)}px`;
         await anim(node, [{ translate: at }, { translate: next }], { duration });
         at = next;
       };
       for (let p; !dead && (p = queue.shift());) {
-        const x = p.r.left + scrollX + p.r.width / 2, y = p.r.top + scrollY + Math.min(p.r.height / 2, 60);
-        const edge = scrollY + innerHeight - 30;
-        await fly(x + p.dx, edge, 450);
+        await fly(p.x, p.y, 420);
         if (dead) return;
         window.sounds?.play('click');
+        const lying = { translate: p.node.style.translate, rotate: p.node.style.rotate, scale: p.node.style.scale };
+        const up = { translate: '0px 0px', rotate: '0deg', scale: '1' };
+        const home = p.home();
         if (p === slip) {
           slip = null;
-          const drop = Math.min(p.dy * .45, innerHeight * .4);
-          const half = { translate: `${p.dx / 2}px ${drop}px`, rotate: '-6deg' };
-          await Promise.all([anim(p.node, [p.down, half], { duration: 550 }), fly(x + p.dx / 2, y + drop, 550)]);
+          const half = { translate: `${(p.x - home.x) / 2}px ${(p.y - home.y) / 2}px`, rotate: '-8deg', scale: String((p.scale + 1) / 2) };
+          const [lifted] = await Promise.all([anim(p.node, [lying, half], { duration: 500 }), fly((p.x + home.x) / 2, (p.y + home.y) / 2, 500)]);
           if (dead) return;
           window.sounds?.play('wrong');
           const bubble = make('build-extra say bad', german() ? 'Hoppla!' : 'Oops!');
           cursors.push(bubble);
-          Object.assign(bubble.style, { left: `${Math.min(x + 30, max - 80)}px`, top: `${y + drop - 30}px` });
-          await anim(p.node, [half, p.down], { duration: 420, easing: 'cubic-bezier(.5, 0, .9, .6)' });
-          await fly(x + p.dx, edge, 400);
+          Object.assign(bubble.style, { left: `${Math.min((p.x + home.x) / 2 + 30, max - 80)}px`, top: `${(p.y + home.y) / 2 - 30}px` });
+          const back = await anim(p.node, [half, lying], { duration: 480, easing: 'cubic-bezier(.5, 0, .9, .6)' });
+          await fly(p.x, p.y, 380);
+          lifted.cancel();
           bubble.remove();
           if (dead) return;
+          p.undo = back;
         }
-        await Promise.all([anim(p.node, [p.down, p.up], { duration: 800 }), fly(x, y, 800)]);
+        const [carried] = await Promise.all([anim(p.node, [lying, up], { duration: 750 }), fly(home.x, home.y, 750)]);
+        if (dead) return;
+        settle(p);
+        p.undo?.cancel();
+        carried.cancel();
       }
       await anim(node, [{ opacity: 1 }, { opacity: 0 }], { duration: 350 });
       node.remove();
