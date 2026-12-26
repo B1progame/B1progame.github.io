@@ -49,28 +49,156 @@
     return `${x * scale}px ${y * scale + (box.clientHeight - 82 * scale) / 2}px`;
   }
 
-  async function stroke(cursor, d, colour) {
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', d);
+  const SVG = 'http://www.w3.org/2000/svg';
+  const shape = (tag, attributes, parent) => {
+    const node = document.createElementNS(SVG, tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    parent.append(node);
+    return node;
+  };
+
+  async function move(cursor, frames, duration) {
+    const a = cursor.node.animate(frames, { duration, fill: 'forwards', easing: 'linear' });
+    await a.finished.catch(() => {});
+    cursor.at = frames.at(-1).translate;
+    cursor.node.style.translate = cursor.at;
+    a.cancel();
+  }
+
+  // The cursor travels to the start of a line and pulls it out behind itself.
+  async function follow(cursor, path, travel, time) {
     path.setAttribute('pathLength', '1');
-    path.style.stroke = colour;
     path.style.strokeDashoffset = '1';
-    sheet.append(path);
     const length = path.getTotalLength();
-    const points = Array.from({ length: 21 }, (_, i) => path.getPointAtLength(length * i / 20));
-    const move = async (frames, duration) => {
-      const a = cursor.node.animate(frames, { duration, fill: 'forwards', easing: 'linear' });
-      await a.finished.catch(() => {});
-      cursor.at = frames.at(-1).translate;
-      cursor.node.style.translate = cursor.at;
-      a.cancel();
-    };
-    const start = spot(points[0].x, points[0].y);
-    await move([{ translate: cursor.at || spot(0, 82) }, { translate: start }], 350);
-    const time = 250 + length * 8;
+    const points = Array.from({ length: 13 }, (_, i) => path.getPointAtLength(length * i / 12));
+    await move(cursor, [{ translate: cursor.at || spot(0, 82) }, { translate: spot(points[0].x, points[0].y) }], travel);
     path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: time, fill: 'forwards' });
-    await move(points.map((p) => ({ translate: spot(p.x, p.y) })), time);
+    await move(cursor, points.map((p) => ({ translate: spot(p.x, p.y) })), time);
     path.style.strokeDashoffset = '0';
+  }
+
+  function stroke(cursor, d, colour) {
+    const path = shape('path', { d }, sheet);
+    path.style.stroke = colour;
+    return follow(cursor, path, 300, 200 + path.getTotalLength() * 7);
+  }
+
+  // Both cursors take jobs from one list until it is empty.
+  const together = (list, work) => {
+    const queue = [...list];
+    return Promise.all(cursors.map(async (cursor, i) => {
+      await wait(i * 160);
+      for (let job; (job = queue.shift()) !== undefined;) await work(cursor, job);
+    }));
+  };
+
+  /* ---------- drawing a logo: first its lines, then its colour ---------- */
+
+  // Find the outlines in a picture and turn them into lines a cursor can draw.
+  async function outlines(src) {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const N = 112;
+    const canvas = Object.assign(document.createElement('canvas'), { width: N, height: N });
+    const pen = canvas.getContext('2d', { willReadFrequently: true });
+    pen.drawImage(image, 0, 0, N, N);
+    const px = pen.getImageData(0, 0, N, N).data;
+    const value = (x, y, c) => {
+      if (x < 0 || y < 0 || x >= N || y >= N) return 0;
+      const i = (y * N + x) * 4;
+      return c === 3 ? px[i + 3] : px[i + c] * px[i + 3] / 255;
+    };
+    const differs = (x, y, u, v) => Math.abs(value(x, y, 0) - value(u, v, 0)) + Math.abs(value(x, y, 1) - value(u, v, 1))
+      + Math.abs(value(x, y, 2) - value(u, v, 2)) + Math.abs(value(x, y, 3) - value(u, v, 3)) > 90;
+    const edge = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) if (differs(x, y, x + 1, y) || differs(x, y, x, y + 1)) edge[y * N + x] = 1;
+    }
+    // Walk from edge pixel to neighbouring edge pixel to get long lines.
+    const near = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
+    const walk = (x, y) => {
+      const line = [];
+      for (;;) {
+        const next = near.map(([dx, dy]) => [x + dx, y + dy]).find(([u, v]) => u >= 0 && v >= 0 && u < N && v < N && edge[v * N + u]);
+        if (!next) return line;
+        [x, y] = next;
+        edge[y * N + x] = 0;
+        line.push(next);
+      }
+    };
+    const lines = [];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (!edge[y * N + x]) continue;
+        edge[y * N + x] = 0;
+        const line = [...walk(x, y).reverse(), [x, y], ...walk(x, y)];
+        if (line.length > 6) lines.push(line);
+      }
+    }
+    // Longest lines first (at most 36), drawn from top to bottom.
+    return lines.sort((a, b) => b.length - a.length).slice(0, 36)
+      .sort((a, b) => a[0][1] - b[0][1])
+      .map((line) => `M${line.filter((_, i) => i % 3 === 0 || i === line.length - 1)
+        .map(([x, y]) => `${(22 + x * 56 / N).toFixed(1)} ${(7 + y * 56 / N).toFixed(1)}`).join(' L')}`);
+  }
+
+  // Three ways to bring in the colour, taken in turns. Each uncovers the picture through a mask.
+  const paints = [
+    // A wide brush going back and forth.
+    async (mask) => {
+      const d = Array.from({ length: 8 }, (_, i) => `${i ? 'L' : 'M'}${i % 2 ? 80 : 20} ${9 + i * 7.6}`).join(' ');
+      const brush = shape('path', { d }, mask);
+      brush.style.stroke = '#fff';
+      brush.style.strokeWidth = '11';
+      await follow(cursors[0], brush, 250, 1600);
+    },
+    // Little blocks, placed one by one.
+    async (mask) => {
+      const blocks = [];
+      for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) blocks.push([22 + x * 8, 7 + y * 8, Math.random()]);
+      blocks.sort((a, b) => a[2] - b[2]);
+      await together(Array.from({ length: 10 }, (_, i) => i), async (cursor, i) => {
+        const group = blocks.slice(i * 5, i * 5 + 5);
+        if (!group.length) return;
+        await move(cursor, [{ translate: cursor.at || spot(0, 82) }, { translate: spot(group[0][0] + 4, group[0][1] + 4) }], 150);
+        for (const [x, y] of group) {
+          shape('rect', { x, y, width: 8.4, height: 8.4, fill: '#fff' }, mask);
+          await wait(45);
+        }
+      });
+    },
+    // Spray cans: round splashes that grow.
+    async (mask) => {
+      await together([[34, 20], [66, 50], [66, 20], [34, 50], [50, 35], [50, 8], [50, 62]], async (cursor, [x, y]) => {
+        await move(cursor, [{ translate: cursor.at || spot(0, 82) }, { translate: spot(x, y) }], 220);
+        const dot = shape('circle', { cx: x, cy: y, r: 0, fill: '#fff' }, mask);
+        for (let r = 2; r <= 23; r += 3) {
+          dot.setAttribute('r', r);
+          await wait(35);
+        }
+      });
+    },
+  ];
+  let painting = 0;
+
+  async function drawLogo(src, colour) {
+    let lines = [];
+    try { lines = await outlines(src); } catch { /* then it only gets painted */ }
+    await together(lines, (cursor, d) => {
+      const path = shape('path', { d, class: 'sketch' }, sheet);
+      path.style.stroke = colour;
+      return follow(cursor, path, 45, 30 + path.getTotalLength() * 9);
+    });
+    const defs = shape('defs', {}, sheet);
+    const mask = shape('mask', { id: 'paint', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 100, height: 82 }, defs);
+    logo.setAttribute('mask', 'url(#paint)');
+    logo.setAttribute('href', src);
+    await paints[painting++ % paints.length](mask);
+    logo.removeAttribute('mask');
+    logo.animate([{ opacity: .6 }, { opacity: 1 }], 300);
+    // The pencil lines fade away once the colour is in.
+    sheet.querySelectorAll('.sketch').forEach((path) => { path.style.opacity = 0; });
   }
 
   const onScreen = () => {
@@ -104,19 +232,12 @@
       if (!place() || !onScreen()) { await wait(1000); continue; }
       const [en, de, colour, strokes, picture] = things[n++ % things.length];
       logo.removeAttribute('href');
+      logo.removeAttribute('mask');
       logo.getAnimations().forEach((a) => a.cancel());
       sheet.replaceChildren();
       label.textContent = '';
-      // The two cursors take turns, so both are always busy.
-      const queue = [...strokes];
-      await Promise.all(cursors.map(async (cursor, i) => {
-        await wait(i * 260);
-        for (let d; (d = queue.shift());) await stroke(cursor, d, colour);
-      }));
-      if (picture) {
-        logo.setAttribute('href', picture);
-        logo.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
-      }
+      await together(strokes, (cursor, d) => stroke(cursor, d, colour));
+      if (picture) await drawLogo(picture, colour);
       // Done: the cursors step aside, so they do not cover the logo or its name.
       cursors.forEach((cursor, i) => {
         const aside = spot(96, 8 + i * 30);
