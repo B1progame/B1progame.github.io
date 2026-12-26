@@ -353,32 +353,36 @@ main { position: relative; z-index: 1; }
 
 /* ---------- glitch on the name and the logo (while building, and when you point at them) ---------- */
 #name { position: relative; }
-.glitch#name, #name:hover { animation: shake 1.3s steps(1) infinite; }
+.glitch#name, #name:hover { animation: shake .7s steps(1) infinite; }
 .glitch#name::before, .glitch#name::after, #name[data-text]:hover::before, #name[data-text]:hover::after {
   content: attr(data-text); position: absolute; inset: 0; pointer-events: none; }
-.glitch#name::before, #name[data-text]:hover::before { color: #4af2ff; translate: -4px 0; animation: slice 0.9s steps(1) infinite; }
-.glitch#name::after, #name[data-text]:hover::after { color: #ff3d8b; translate: 4px 0; animation: slice 1.1s steps(1) -.4s infinite reverse; }
-.glitch.portrait > img, .portrait:hover > img { animation: shake .9s steps(1) infinite; }
+.glitch#name::before, #name[data-text]:hover::before { color: #4af2ff; translate: -9px 1px; animation: slice 0.5s steps(1) infinite; }
+.glitch#name::after, #name[data-text]:hover::after { color: #ff3d8b; translate: 9px -1px; animation: slice .65s steps(1) -.3s infinite reverse; }
+.glitch.portrait > img, .portrait:hover > img { animation: shake .55s steps(1) infinite; }
 .glitch.portrait::after, .portrait:hover::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-  background: var(--picture) center / cover; mix-blend-mode: screen; animation: slice .8s steps(1) infinite, tint .8s steps(1) infinite; }
+  background: var(--picture) center / cover; mix-blend-mode: screen; animation: slice .42s steps(1) infinite, tint .42s steps(1) infinite; }
 .glitch.calm, .glitch.calm::before, .glitch.calm::after, .glitch.calm > img { animation: none !important; }
 .glitch.calm::before, .glitch.calm::after { opacity: 0; }
 @keyframes shake {
   0%, 100% { transform: none; filter: none; }
-  12% { transform: translate(-3px, 1px) skewX(6deg); }
-  18% { transform: none; }
-  46% { transform: translate(4px, -1px); filter: hue-rotate(80deg) contrast(1.6); }
-  52% { transform: none; filter: none; }
-  71% { transform: translate(-2px, 0) skewX(-10deg); }
-  76% { transform: none; }
+  10% { transform: translate(-9px, 3px) skewX(18deg); filter: hue-rotate(60deg) contrast(2); }
+  18% { transform: translate(6px, -2px) scale(1.06, .92); }
+  26% { transform: none; filter: none; }
+  44% { transform: translate(11px, -3px) skewX(-14deg); filter: hue-rotate(160deg) saturate(3); }
+  54% { transform: translate(-4px, 0) scale(.94, 1.1); filter: invert(.85); }
+  60% { transform: none; filter: none; }
+  72% { transform: translate(-8px, 1px) skewX(-24deg); }
+  80% { transform: translate(5px, 2px); filter: contrast(2.2) brightness(1.3); }
+  88% { transform: none; filter: none; }
 }
 @keyframes slice {
-  0% { clip-path: inset(8% 0 70% 0); transform: translateX(-6px); }
-  20% { clip-path: inset(55% 0 22% 0); transform: translateX(7px); }
-  40% { clip-path: inset(100% 0 0 0); transform: none; }
-  55% { clip-path: inset(30% 0 48% 0); transform: translateX(-9px); }
-  75% { clip-path: inset(78% 0 4% 0); transform: translateX(5px); }
-  90% { clip-path: inset(100% 0 0 0); transform: none; }
+  0% { clip-path: inset(4% 0 62% 0); transform: translateX(-16px); }
+  18% { clip-path: inset(52% 0 14% 0); transform: translateX(19px); }
+  34% { clip-path: inset(100% 0 0 0); transform: none; }
+  48% { clip-path: inset(24% 0 40% 0); transform: translateX(-24px) skewX(20deg); }
+  66% { clip-path: inset(70% 0 2% 0); transform: translateX(15px); }
+  80% { clip-path: inset(0 0 82% 0); transform: translateX(22px); }
+  92% { clip-path: inset(100% 0 0 0); transform: none; }
 }
 @keyframes tint { 0% { filter: hue-rotate(140deg) saturate(2); } 50% { filter: hue-rotate(-90deg) saturate(2.4); } }
 @media (prefers-reduced-motion: reduce) {
