@@ -145,6 +145,12 @@
     const floor = innerHeight, wall = document.documentElement.clientWidth;
     for (const p of pieces) {
       p.scale = 1 + (p.size - 1) * Math.min(1, t / .6);
+      // A piece that lies on something tips over until it is flat, so it never stands on one corner.
+      if (p.rest) {
+        p.a += (Math.round(p.a / 180) * 180 - p.a) * .07;
+        p.va *= .88;
+        p.rest = false;
+      }
       const cos = Math.abs(Math.cos(p.a * Math.PI / 180)), sin = Math.abs(Math.sin(p.a * Math.PI / 180));
       p.w = (p.r.width * cos + p.r.height * sin) * p.scale / 2;
       p.h = (p.r.width * sin + p.r.height * cos) * p.scale / 2;
@@ -156,6 +162,7 @@
       if (p.x > wall - p.w) { p.x = wall - p.w; p.vx = -Math.abs(p.vx) * .65; }
       if (p.y > floor - p.h) {
         p.y = floor - p.h;
+        p.rest = true;
         if (p.vy > 350) window.sounds?.play('drop', p.vy / 80);
         p.vy = p.vy > 140 ? -p.vy * .48 : 0;
         p.vx *= .9;
@@ -191,6 +198,7 @@
     a[v] -= impulse * ia;
     b[v] += impulse * ib;
     if (axis === 'y') {
+      a.rest = true;
       a.vx *= .97;
       a.va *= .92;
     }
