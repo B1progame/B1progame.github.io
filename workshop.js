@@ -16,8 +16,8 @@
 
   const box = Object.assign(document.createElement('div'), { className: 'workshop' });
   box.setAttribute('aria-hidden', 'true');
-  box.innerHTML = '<svg viewBox="0 0 100 82" preserveAspectRatio="xMinYMid meet"><g></g><image x="22" y="7" width="56" height="56"/><text class="big" x="50" y="43" text-anchor="middle"></text><text x="50" y="79" text-anchor="middle"></text></svg>';
-  const svg = box.firstChild, sheet = svg.querySelector('g'), big = svg.querySelector('.big'), logo = svg.querySelector('image'), label = svg.querySelector('text:not(.big)');
+  box.innerHTML = '<svg viewBox="0 0 100 82" preserveAspectRatio="xMinYMid meet"><g></g><image x="22" y="7" width="56" height="56"/><text x="50" y="79" text-anchor="middle"></text></svg>';
+  const svg = box.firstChild, sheet = svg.querySelector('g'), logo = svg.querySelector('image'), label = svg.querySelector('text');
   const wide = matchMedia('(min-width: 940px)');
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -78,13 +78,18 @@
     return !document.hidden && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   };
 
-  // Short name and colour for the badge of each language in links.json.
-  const badges = { Rust: ['RS', '#ffb38a'], Python: ['PY', '#ffd166'], TypeScript: ['TS', '#5aa9ff'], JavaScript: ['JS', '#f7df4a'], Svelte: ['SV', '#ff7a59'], Java: ['JV', '#e0a86a'] };
-  const badge = ['M50 4 L82 20 V52 L50 68 L18 52 V20 Z', 'M28 24 L24 36 L28 48', 'M72 24 L76 36 L72 48'];
+  // The frame colour for each language in links.json. Logos: assets/languages (from Devicon).
+  const colours = { Rust: '#ffb38a', Python: '#ffd166', TypeScript: '#5aa9ff', JavaScript: '#f7df4a', Svelte: '#ff7a59', Java: '#e0a86a' };
 
   async function addLanguages() {
     try {
       const { profile, groups } = await (await fetch('links.json')).json();
+      // Your apps with their real logos, inside a frame the cursors draw first.
+      const frame = ['M34 3 H20 Q17 3 17 7 V23', 'M66 3 H80 Q83 3 83 7 V23', 'M17 47 V63 Q17 67 20 67 H34', 'M83 47 V63 Q83 67 80 67 H66'];
+      const apps = groups.flatMap((g) => g.links).filter((l) => l.about && l.logo)
+        .map((l) => [l.title, l.title, l.color || '#b48cff', frame, l.logo]);
+      const drawn = (profile.languages || []).filter((name) => colours[name]).map((name) => [`I code in ${name}`, `Ich code in ${name}`,
+        colours[name], frame, `assets/languages/${name.toLowerCase()}.svg`]);
       // Your apps with their real logos, inside a frame the cursors draw first.
       const frame = ['M34 3 H20 Q17 3 17 7 V23', 'M66 3 H80 Q83 3 83 7 V23', 'M17 47 V63 Q17 67 20 67 H34', 'M83 47 V63 Q83 67 80 67 H66'];
       const apps = groups.flatMap((g) => g.links).filter((l) => l.about && l.logo)
@@ -103,11 +108,9 @@
     let n = 0;
     for (;;) {
       if (!place() || !onScreen()) { await wait(1000); continue; }
-      const [en, de, colour, strokes, short, picture] = things[n++ % things.length];
+      const [en, de, colour, strokes, picture] = things[n++ % things.length];
       logo.removeAttribute('href');
       logo.getAnimations().forEach((a) => a.cancel());
-      big.textContent = '';
-      big.style.fill = colour;
       sheet.replaceChildren();
       label.textContent = '';
       // The two cursors take turns, so both are always busy.
@@ -116,7 +119,6 @@
         await wait(i * 260);
         for (let d; (d = queue.shift());) await stroke(cursor, d, colour);
       }));
-      big.textContent = short || '';
       if (picture) {
         logo.setAttribute('href', picture);
         logo.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
@@ -137,7 +139,6 @@
       await box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: 'forwards' }).finished.catch(() => {});
       sheet.replaceChildren();
       sheet.classList.remove('done');
-      big.textContent = '';
       logo.removeAttribute('href');
       label.textContent = '';
       box.getAnimations().forEach((a) => a.cancel());

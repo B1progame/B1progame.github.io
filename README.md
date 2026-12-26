@@ -14,4 +14,6 @@ Visitors ask api.github.com for fresh numbers and releases (live.js); main.json 
 
 Links per video: add `?p=crocport` (the project name) to the address and that project is shown first. Visitors from Instagram or TikTok see the project of your newest video: `python scripts/set_video.py crocport`.
 
+Language logos in `assets/languages` come from [Devicon](https://github.com/devicons/devicon) (MIT); the logos belong to their projects.
+
 Test locally: `python -m http.server 4178`, then open http://127.0.0.1:4178
