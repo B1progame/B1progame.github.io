@@ -90,12 +90,6 @@
         .map((l) => [l.title, l.title, l.color || '#b48cff', frame, l.logo]);
       const drawn = (profile.languages || []).filter((name) => colours[name]).map((name) => [`I code in ${name}`, `Ich code in ${name}`,
         colours[name], frame, `assets/languages/${name.toLowerCase()}.svg`]);
-      // Your apps with their real logos, inside a frame the cursors draw first.
-      const frame = ['M34 3 H20 Q17 3 17 7 V23', 'M66 3 H80 Q83 3 83 7 V23', 'M17 47 V63 Q17 67 20 67 H34', 'M83 47 V63 Q83 67 80 67 H66'];
-      const apps = groups.flatMap((g) => g.links).filter((l) => l.about && l.logo)
-        .map((l) => [l.title, l.title, l.color || '#b48cff', frame, '', l.logo]);
-      const drawn = (profile.languages || []).map((name) => [`I code in ${name}`, `Ich code in ${name}`,
-        badges[name]?.[1] || '#b48cff', badge, badges[name]?.[0] || name.slice(0, 2).toUpperCase()]);
       // An app, then a language or a little drawing, and so on.
       const others = drawn.flatMap((d, i) => [d, things[i % things.length]]);
       const mixed = others.flatMap((other, i) => (i < apps.length ? [apps[i], other] : [other]));
