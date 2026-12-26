@@ -15,7 +15,9 @@
   const main = document.querySelector('main');
   let raw = 0, part = 0, band = null, releaseTimer = 0, launching = false, lastLaunch = -10000, touchY = null;
   const atBottom = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 3 && scrollY > 200;
-  const ready = () => !still.matches && !launching && !busy() && performance.now() - lastLaunch > 3000;
+  // No slingshot while the cursors are still building, or the name is not fixed yet.
+  const building = () => !!document.querySelector('.waiting, .busy, .glitch');
+  const ready = () => !still.matches && !launching && !busy() && !building() && performance.now() - lastLaunch > 3000;
   const ARMED = .82;
   // A fast scroll that only just arrived at the bottom is not a pull yet.
   let arrived = 0, lastWheel = 0;
