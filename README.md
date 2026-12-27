@@ -5,7 +5,7 @@
 One link to everything I make: **https://b1progame.github.io**
 
 Apps, tools and game mods on one page, built in plain HTML, CSS and JavaScript. No framework, no
-build step, no trackers, no cookies.
+build step, no cookies. Visits and link taps are counted with GoatCounter.
 
 [Website](https://b1progame.github.io) · [GitHub](https://github.com/B1progame) · [Instagram](https://www.instagram.com/b1progame_code/)
 
