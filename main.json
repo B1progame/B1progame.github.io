@@ -3,19 +3,19 @@
   "commits": 115,
   "download": "",
   "website": "https://b1progame.github.io/Obsydyn/",
-  "total": 240,
+  "total": 227,
   "releases": [
+    {
+      "title": "CCrosshair",
+      "version": "v2.3.0",
+      "date": "2026-12-26T19:38:31Z",
+      "url": "https://github.com/B1progame/ccrosshair/releases/tag/v2.3.0"
+    },
     {
       "title": "MusicXCST",
       "version": "v1.1.0",
       "date": "2026-12-25T20:14:33Z",
       "url": "https://github.com/B1progame/musicXCST/releases/tag/v1.1.0"
-    },
-    {
-      "title": "CCrosshair",
-      "version": "v2.2.0",
-      "date": "2026-12-25T15:49:49Z",
-      "url": "https://github.com/B1progame/ccrosshair/releases/tag/v2.2.0"
     },
     {
       "title": "VTOL Launcher",
